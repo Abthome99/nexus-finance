@@ -74,14 +74,48 @@ class CategoryController extends Controller
     {
         $household = $this->resolveHousehold($request);
 
+        // Catalogue de dépenses étendu (règle d'idempotence : nom + foyer).
         $defaults = [
+            // --- Quotidien ---
             ['name' => 'Alimentation', 'icon' => '🍎', 'color' => '#10b981'],
-            ['name' => 'Transport', 'icon' => '🚗', 'color' => '#3b82f6'],
+            ['name' => 'Restauration & courses au resto', 'icon' => '🍽️', 'color' => '#f97316'],
             ['name' => 'Logement', 'icon' => '🏠', 'color' => '#8b5cf6'],
+            ['name' => 'Entretien de la maison', 'icon' => '🧹', 'color' => '#a3e635'],
+            // --- Énergie & communication ---
+            ['name' => 'Électricité', 'icon' => '⚡', 'color' => '#fbbf24'],
+            ['name' => 'Gaz', 'icon' => '🔥', 'color' => '#fb923c'],
+            ['name' => 'Eau', 'icon' => '💧', 'color' => '#38bdf8'],
+            ['name' => 'Internet & téléphone', 'icon' => '📶', 'color' => '#0ea5e9'],
+            // --- Abonnements & services ---
             ['name' => 'Abonnements', 'icon' => '📺', 'color' => '#f59e0b'],
+            ['name' => 'Logiciels & cloud', 'icon' => '☁️', 'color' => '#6366f1'],
+            // --- Transport ---
+            ['name' => 'Transport', 'icon' => '🚗', 'color' => '#3b82f6'],
+            ['name' => 'Carburant & entretien auto', 'icon' => '⛽', 'color' => '#2563eb'],
+            ['name' => 'Parking & péages', 'icon' => '🅿️', 'color' => '#1d4ed8'],
+            // --- Protection & santé ---
             ['name' => 'Santé', 'icon' => '💊', 'color' => '#ef4444'],
+            ['name' => 'Assurances', 'icon' => '🛡️', 'color' => '#14b8a6'],
+            ['name' => 'Mutuelle & protection sociale', 'icon' => '🏥', 'color' => '#0d9488'],
+            // --- Famille & éducation ---
+            ['name' => 'Éducation & école', 'icon' => '🎓', 'color' => '#a855f7'],
+            ['name' => 'Famille & enfants', 'icon' => '👶', 'color' => '#f472b6'],
+            ['name' => 'Garde & crèche', 'icon' => '🧸', 'color' => '#fb7185'],
+            ['name' => 'Animaux', 'icon' => '🐾', 'color' => '#22c55e'],
+            // --- Lifestyle ---
             ['name' => 'Loisirs', 'icon' => '🎮', 'color' => '#ec4899'],
+            ['name' => 'Sport & bien-être', 'icon' => '⚽', 'color' => '#db2777'],
+            ['name' => 'Vacances & voyages', 'icon' => '✈️', 'color' => '#06b6d4'],
+            ['name' => 'Vêtements & soins', 'icon' => '🛍️', 'color' => '#e879f9'],
+            ['name' => 'Maison & mobilier', 'icon' => '🛋️', 'color' => '#d97706'],
+            ['name' => 'Cadeaux & évènements', 'icon' => '🎁', 'color' => '#e11d48'],
+            // --- Financier & fiscal ---
+            ['name' => 'Impôts & taxes', 'icon' => '🏛️', 'color' => '#64748b'],
+            ['name' => 'Frais bancaires', 'icon' => '💳', 'color' => '#334155'],
+            ['name' => 'Remboursements de crédits', 'icon' => '🏦', 'color' => '#b91c1c'],
+            ['name' => 'Services professionnels', 'icon' => '🔧', 'color' => '#7e22ce'],
             ['name' => 'Épargne', 'icon' => '💰', 'color' => '#059669'],
+            ['name' => 'Divers & imprévus', 'icon' => '❓', 'color' => '#94a3b8'],
         ];
 
         foreach ($defaults as $d) {

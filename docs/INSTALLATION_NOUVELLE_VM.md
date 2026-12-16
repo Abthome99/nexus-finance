@@ -8,16 +8,13 @@ Objectif : reproduire exactement la production actuelle sur une machine Ubuntu 2
 - Connexion Internet sortante (apt, GitHub, npm, getcomposer)
 - ~3 Go d'espace disque
 
-## Étape 1 — Récupérer le code (dépôt PRIVÉ → authentification requise)
+## Étape 1 — Récupérer le code (dépôt PUBLIC → clone anonyme)
 ```bash
 sudo apt update && sudo apt install -y git
-# Avec un token Personnel (Fine-grained, scope Contents: Read-only suffit pour cloner) :
-git clone https://<TON_TOKEN>@github.com/Abthome99/nexus-finance.git /opt/src-nexus
-# OU via une clé SSH deploy (Settings → Deploy keys du dépôt) :
-# git clone git@github.com:Abthome99/nexus-finance.git /opt/src-nexus
+git clone https://github.com/Abthome99/nexus-finance.git /opt/src-nexus
 cd /opt/src-nexus
 ```
-⚠️ Ne jamais commit ton token dans le projet ni l'envoyer par messagerie non chiffrée ; révoque-le après usage.
+C'est tout : aucun compte GitHub ni token n'est nécessaire pour installer (les données financières restent toujours 100 % locales sur ta VM ; seul le code source est public).
 
 ## Étape 2 — Lancer l'installateur (une seule commande)
 ```bash

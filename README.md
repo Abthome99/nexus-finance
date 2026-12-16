@@ -7,10 +7,10 @@
 - **IA** : Ollama local uniquement — aucune donnée financière envoyée au cloud
 
 ## Installation sur une nouvelle VM (Ubuntu 24.04 / Debian 12)
-**Le dépôt est privé** : clonez avec un token Personnel (Fine-grained, « Contents: Read-only » suffit) ou une clé SSH deploy.
+**Dépôt public — clone anonyme, aucun token nécessaire :**
 ```bash
 sudo apt install -y git
-git clone https://<TOKEN>@github.com/Abthome99/nexus-finance.git /opt/src-nexus
+git clone https://github.com/Abthome99/nexus-finance.git /opt/src-nexus
 cd /opt/src-nexus && sudo bash scripts/install_production.sh   # + --with-ai pour Ollama
 ```
 L'installateur automatisse les 10 étapes : paquets natifs (PHP/PostgreSQL/nginx/Node 20), base + utilisateur à mot de passe aléatoire, `.env` sécurisé, migrations + plan comptable, build Vue déployé, site nginx, service API systemd et timers (échéances/alertes/sauvegardes). Voir `docs/INSTALLATION_NOUVELLE_VM.md` pour le détail et le dépannage.

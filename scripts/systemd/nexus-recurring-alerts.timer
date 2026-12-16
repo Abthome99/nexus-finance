@@ -1,0 +1,11 @@
+[Unit]
+Description=Alertes quotidiennes NEXUS Finance
+
+[Timer]
+OnCalendar=*-*-* 07:45:00
+Persistent=true
+RandomizedDelaySec=300
+Unit=nexus-recurring-alerts.service
+
+[Install]
+WantedBy=timers.target

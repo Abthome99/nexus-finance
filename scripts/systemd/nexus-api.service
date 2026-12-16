@@ -1,0 +1,18 @@
+[Unit]
+Description=NEXUS Finance — API Laravel (serve natif, port 8000)
+After=network.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/opt/nexus-app
+ExecStart=/usr/bin/php /opt/nexus-app/artisan serve --host=127.0.0.1 --port=8000
+Restart=always
+RestartSec=3
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

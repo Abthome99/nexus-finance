@@ -6,19 +6,27 @@
 - **Base de données** : PostgreSQL 16 natif (comptabilité partie double intégrale)
 - **IA** : Ollama local uniquement — aucune donnée financière envoyée au cloud
 
-## Démarrage rapide (Ubuntu 24.04)
+## Installation sur une nouvelle VM (Ubuntu 24.04 / Debian 12)
+**Le dépôt est privé** : clonez avec un token Personnel (Fine-grained, « Contents: Read-only » suffit) ou une clé SSH deploy.
 ```bash
-sudo bash scripts/install_nexus.sh   # installation native complète
-chmod +x scripts/*.sh
-./scripts/start_dev.sh               # API :8000 + frontend :5173
+sudo apt install -y git
+git clone https://<TOKEN>@github.com/Abthome99/nexus-finance.git /opt/src-nexus
+cd /opt/src-nexus && sudo bash scripts/install_production.sh   # + --with-ai pour Ollama
+```
+L'installateur automatisse les 10 étapes : paquets natifs (PHP/PostgreSQL/nginx/Node 20), base + utilisateur à mot de passe aléatoire, `.env` sécurisé, migrations + plan comptable, build Vue déployé, site nginx, service API systemd et timers (échéances/alertes/sauvegardes). Voir `docs/INSTALLATION_NOUVELLE_VM.md` pour le détail et le dépannage.
+
+## Développement local
+```bash
+./scripts/start_dev.sh   # API :8000 + frontend Vite :5173 (legacy install_nexus.sh pour l'environnement seul)
 ```
 
 ## Documentation
 | Fichier | Contenu |
 |---|---|
-| `docs/01_ENVIRONNEMENT.md` | Étape 1 — audit système & décisions |
-| `docs/02_CONCEPTION.md` | Étape 2 — architecture, modèle de données, sécurité |
-| `backend/.env.example` | Étape 3 — configuration environnement |
+| `docs/INSTALLATION_NOUVELLE_VM.md` | **Installation depuis Git sur une VM vierge** (10 étapes + dépannage) |
+| `docs/PRODUCTION.md` | Exploitation : timers, sauvegardes, restauration, déploiement d'une version |
+| `docs/02_CONCEPTION.md` | Architecture, modèle de données, sécurité |
+| `scripts/systemd/` | Unités systemd + timers livrées (installées automatiquement) |
 
 ## Principes
 - Monolithe modulaire (jamais microservices)

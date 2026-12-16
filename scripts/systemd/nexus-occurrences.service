@@ -1,0 +1,14 @@
+[Unit]
+Description=NEXUS Finance — génération des échéances récurrentes
+After=postgresql.service network.target
+
+[Service]
+Type=oneshot
+User=www-data
+WorkingDirectory=/opt/nexus-app
+ExecStart=/usr/bin/php /opt/nexus-app/artisan nexus:occurrences:generate
+Nice=10
+IOSchedulingClass=best-effort
+
+[Install]
+WantedBy=multi-user.target

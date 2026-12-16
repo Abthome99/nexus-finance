@@ -1,0 +1,11 @@
+[Unit]
+Description=Génération hebdomadaire des échéances NEXUS Finance
+
+[Timer]
+OnCalendar=Mon *-*-* 04:15:00
+Persistent=true
+RandomizedDelaySec=600
+Unit=nexus-occurrences.service
+
+[Install]
+WantedBy=timers.target

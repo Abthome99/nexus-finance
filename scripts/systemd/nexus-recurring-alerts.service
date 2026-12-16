@@ -1,0 +1,15 @@
+[Unit]
+Description=NEXUS Finance — alertes récurrentes quotidiennes
+After=postgresql.service network.target nexus-occurrences.service
+Wants=nexus-occurrences.service
+
+[Service]
+Type=oneshot
+User=www-data
+WorkingDirectory=/opt/nexus-app
+ExecStart=/usr/bin/php /opt/nexus-app/artisan nexus:recurring-alerts
+Nice=10
+IOSchedulingClass=best-effort
+
+[Install]
+WantedBy=multi-user.target

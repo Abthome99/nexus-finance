@@ -1,0 +1,32 @@
+# === Environnement (JAMAIS committé) ===
+.env
+.env.local
+.env.*.local
+*.env.backup
+
+# === Dépendances backend ===
+backend/vendor/
+
+# === Dépendances frontend ===
+frontend/node_modules/
+frontend/dist/
+
+# === Fichiers utilisateurs uploadés (via l'API, hors repo) ===
+backend/storage/app/public/subscription_documents/*
+!backend/storage/app/public/subscription_documents/.gitkeep
+
+# === Caches Laravel / logs ===
+backend/bootstrap/cache/*.php
+!backend/bootstrap/cache/.gitkeep
+backend/storage/logs/*.log
+backend/storage/framework/cache/*
+backend/storage/framework/sessions/*
+backend/storage/framework/views/*
+!backend/storage/framework/**/.gitkeep
+
+# === OS & éditeurs ===
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp

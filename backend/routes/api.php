@@ -1,0 +1,85 @@
+<?php
+
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
+
+/*
+|----------- API NEXUS Finance v1 (authentification & foyers) ----------|
+*/
+Route::prefix('v1')->group(function () {
+
+    // --- Auth ---
+    Route::post('/auth/register', [App\Http\Controllers\AuthController::class, 'register'])
+        ->middleware('throttle:20,1');
+
+    Route::post('/auth/login', [App\Http\Controllers\AuthController::class, 'login'])
+        ->middleware('throttle:5,1');
+
+    Route::group(['middleware' => 'auth:sanctum'], function () {
+        Route::post('/auth/logout', [App\Http\Controllers\AuthController::class, 'logout']);
+        Route::get('/auth/me', [App\Http\Controllers\AuthController::class, 'me']);
+
+        // --- Foyers / espaces ---
+        Route::apiResource('households', App\Http\Controllers\HouseholdController::class);
+
+        // --- IA locale (Ollama) : chat + tools contrôlés ---
+        Route::post('/ai/chat', [App\Http\Controllers\AiController::class, 'chat'])->middleware('throttle:30,1');
+
+        // --- Comptes bancaires / espèces ---
+        Route::apiResource('accounts', App\Http\Controllers\AccountController::class);
+
+        // --- Transactions (revenus, dépenses, virements) + annulation comptable ---
+        Route::get('/transactions', [App\Http\Controllers\TransactionController::class, 'index']);
+        Route::post('/transactions', [App\Http\Controllers\TransactionController::class, 'store']);
+        Route::delete('/transactions/{transaction}', [App\Http\Controllers\TransactionController::class, 'destroy']);
+
+        // --- Budgets & enveloppes ---
+        Route::apiResource('budgets', App\Http\Controllers\BudgetController::class);
+
+        // --- Catégories (+ seed des catégories standard) ---
+        Route::get('/categories', [App\Http\Controllers\CategoryController::class, 'index']);
+        Route::post('/categories', [App\Http\Controllers\CategoryController::class, 'store']);
+        Route::put('/categories/{category}', [App\Http\Controllers\CategoryController::class, 'update']);
+        Route::delete('/categories/{category}', [App\Http\Controllers\CategoryController::class, 'destroy']);
+        Route::post('/categories/seed-defaults', [App\Http\Controllers\CategoryController::class, 'seedDefaults']);
+
+        // --- Charges fixes & abonnements (module 9) ---
+        Route::get('/subscriptions/summary', [App\Http\Controllers\SubscriptionController::class, 'summary']);
+        Route::get('/subscriptions/analytics', [App\Http\Controllers\SubscriptionController::class, 'analytics']);
+        Route::get('/subscriptions/dashboard', [App\Http\Controllers\SubscriptionController::class, 'dashboard']);
+
+        // Phase A — échéances récurrentes générées (avant apiResource : chemins littéraux).
+        Route::get('/subscriptions/occurrences', [App\Http\Controllers\SubscriptionController::class, 'occurrences']);
+        Route::patch('/subscriptions/occurrence/{occurrence}', [App\Http\Controllers\SubscriptionController::class, 'setOccurrenceStatus']);
+
+        // Phase B — paiement d'une échéance (comptabilisation + anti-doublon).
+        Route::post('/subscriptions/occurrence/{occurrence}/pay', [App\Http\Controllers\SubscriptionController::class, 'payOccurrence']);
+
+        // Statut (suspendre / résilier / archiver / réactiver) + pièce justificative.
+        Route::patch('/subscriptions/{subscription}/status', [App\Http\Controllers\SubscriptionController::class, 'setStatus']);
+        Route::post('/subscriptions/{subscription}/document', [App\Http\Controllers\SubscriptionController::class, 'uploadDocument']);
+        Route::get('/subscriptions/{subscription}/document', [App\Http\Controllers\SubscriptionController::class, 'getDocument']);
+        Route::get('/subscriptions/payment-history', [App\Http\Controllers\SubscriptionController::class, 'paymentHistory']);
+        Route::post('/subscriptions/{subscription}/pay', [App\Http\Controllers\SubscriptionController::class, 'markPaid']);
+        Route::apiResource('subscriptions', App\Http\Controllers\SubscriptionController::class);
+
+        // Fournisseurs et organismes (module 9).
+        Route::apiResource('merchants', App\Http\Controllers\MerchantsController::class);
+
+        // --- Phase C : alertes récurrentes configurables + génération ---
+        Route::get('/recurring/alerts-settings', [App\Http\Controllers\RecurringAlertsController::class, 'settings']);
+        Route::put('/recurring/alerts-settings', [App\Http\Controllers\RecurringAlertsController::class, 'updateSettings']);
+        Route::post('/recurring/alerts/run', [App\Http\Controllers\RecurringAlertsController::class, 'run']);
+        Route::get('/recurring/notifications', [App\Http\Controllers\RecurringAlertsController::class, 'notifications']);
+
+        // --- Phase D : détection de récurrents + rapports + export CSV ---
+        Route::get('/recurring/detect', [App\Http\Controllers\RecurringAnalyticsController::class, 'detect']);
+        Route::get('/recurring/reports', [App\Http\Controllers\RecurringAnalyticsController::class, 'reports']);
+        Route::get('/recurring/export.csv', [App\Http\Controllers\RecurringAnalyticsController::class, 'exportCsv']);
+
+        // --- Imports, exports et rapports ---
+        Route::post('/imports/transactions', [App\Http\Controllers\ImportController::class, 'store']);
+        Route::get('/exports/{format}', [App\Http\Controllers\ExportController::class, 'show'])
+            ->whereIn('format', ['csv', 'xlsx', 'pdf']);
+    });
+});

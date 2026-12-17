@@ -1,0 +1,107 @@
+/**
+ * NEXUS Finance — thème daisyUI personnalisé (« nexus »).
+ *
+ * Philosophie : shell sombre sobre à l'Umbrel (cartes arrondies, accents
+ * contrôlés) + composants daisyUI pour l'ergonomie. Palette alignée sur
+ * l'identité existante (accent cyan #38bdf8, secondaire violet).
+ *
+ * Ajustements fins recommandés via https://daisyui.com/theme-generator/
+ */
+
+@plugin "daisyui" {
+  themes: nexus-dark --default, nexus-light;
+}
+
+@plugin "daisyui/theme" {
+  name: "nexus-dark";
+  default: true;
+  prefersdark: true;
+  color-scheme: dark;
+
+  /* Fonds (bleu-nuit profond, façon umbrelOS) */
+  --color-base-100: oklch(16% 0.035 260);
+  --color-base-200: oklch(20% 0.040 262);
+  --color-base-300: oklch(25% 0.045 264);
+  --color-base-content: oklch(92% 0.015 245);
+
+  /* Accents de marque */
+  --color-primary: oklch(74% 0.145 231);      /* cyan ~#38bdf8 */
+  --color-primary-content: oklch(15% 0.04 260);
+  --color-secondary: oklch(68% 0.155 295);    /* violet ~#a78bfa */
+  --color-secondary-content: oklch(15% 0.04 260);
+  --color-accent: oklch(80% 0.150 85);        /* ambre ~#fbbf24 */
+  --color-accent-content: oklch(18% 0.05 85);
+
+  /* États financiers */
+  --color-neutral: oklch(30% 0.03 262);
+  --color-neutral-content: oklch(90% 0.02 245);
+  --color-info: oklch(70% 0.14 231);
+  --color-info-content: oklch(15% 0.04 260);
+  --color-success: oklch(70% 0.145 163);      /* émeraude ~#34d399 */
+  --color-success-content: oklch(15% 0.04 260);
+  --color-warning: oklch(80% 0.155 85);
+  --color-warning-content: oklch(18% 0.05 85);
+  --color-error: oklch(65% 0.205 10);         /* rose ~#fb7185 */
+  --color-error-content: oklch(96% 0.02 10);
+
+  /* Style Umbrel : cartes nettes, ombres douces */
+  --radius-selector: 0.5rem;
+  --radius-field: 0.5rem;
+  --radius-box: 0.75rem;
+  --depth: 1;
+  --noise: 0;
+}
+
+@plugin "daisyui/theme" {
+  name: "nexus-light";
+  default: false;
+  color-scheme: light;
+
+  --color-base-100: oklch(98% 0.005 240);
+  --color-base-200: oklch(96% 0.008 240);
+  --color-base-300: oklch(93% 0.010 240);
+  --color-base-content: oklch(20% 0.04 260);
+
+  --color-primary: oklch(55% 0.18 262);       /* indigo profond */
+  --color-primary-content: oklch(98% 0.01 240);
+  --color-secondary: oklch(52% 0.17 295);
+  --color-secondary-content: oklch(98% 0.01 240);
+  --color-accent: oklch(60% 0.16 231);
+  --color-accent-content: oklch(98% 0.01 240);
+
+  --color-neutral: oklch(55% 0.02 260);
+  --color-neutral-content: oklch(97% 0.01 240);
+  --color-info: oklch(60% 0.15 231);
+  --color-info-content: oklch(98% 0.01 240);
+  --color-success: oklch(58% 0.14 163);
+  --color-success-content: oklch(98% 0.01 240);
+  --color-warning: oklch(70% 0.16 85);
+  --color-warning-content: oklch(20% 0.05 85);
+  --color-error: oklch(58% 0.21 10);
+  --color-error-content: oklch(97% 0.02 10);
+
+  --radius-selector: 0.5rem;
+  --radius-field: 0.5rem;
+  --radius-box: 0.75rem;
+  --depth: 1;
+  --noise: 0;
+}
+
+/* ------------------------------------------------------------------
+ * Bascule clair/sombre côté Vue (composant ThemeToggle.vue suggéré)
+ *
+ * <script setup lang="ts">
+ *   const theme = ref(localStorage.getItem('nexus-theme') ?? 'nexus-dark');
+ *   watch(theme, (t) => {
+ *     document.documentElement.setAttribute('data-theme', t);
+ *     localStorage.setItem('nexus-theme', t);
+ *   });
+ * </script>
+ * + <button @click="theme = theme === 'nexus-dark' ? 'nexus-light' : 'nexus-dark'">🌗</button>
+ *
+ * Classes daisyUI clés à utiliser dans les vues :
+ *   carte KPI      → class="card bg-base-200 shadow-sm" (+ stats)
+ *   badge statut   → class="badge badge-success / -warning / -error"
+ *   jauge budget   → class="progress progress-success …"
+ *   tableaux       → class="table table-zebra"
+ * ------------------------------------------------------------------ */

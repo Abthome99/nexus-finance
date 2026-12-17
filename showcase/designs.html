@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NEXUS Finance — Galerie des modèles frontend</title>
+<style>
+/* ============ Base commune ============ */
+* { margin:0; padding:0; box-sizing:border-box; }
+:root {
+  --bg:#0b1020; --panel:#131a2e; --border:#26314d; --text:#e7edf7; --muted:#8fa0bf;
+  --accent:#38bdf8; --accent2:#a78bfa; --good:#34d399; --warn:#fbbf24; --bad:#fb7185;
+  --radius:18px; --shadow:0 18px 44px rgba(2,6,23,.5);
+  --font:'Segoe UI', system-ui, -apple-system, sans-serif;
+}
+html[data-theme="obsidian"]{
+  --bg:#05070f; --panel:#0c1210; --border:#1d2b26; --text:#eafff5; --muted:#7ba893;
+  --accent:#22d3ee; --accent2:#a3e635; --good:#4ade80; --warn:#fde047; --bad:#fb7185;
+}
+html[data-theme="lumen"]{
+  --bg:#f4f6fb; --panel:#ffffff; --border:#e3e8f2; --text:#0f172a; --muted:#64748b;
+  --accent:#4f46e5; --accent2:#0ea5e9; --good:#059669; --warn:#d97706; --bad:#e11d48;
+  --shadow:0 10px 30px rgba(15,23,42,.08);
+}
+html[data-theme="terminal"]{
+  --bg:#020a02; --panel:#04140a; --border:#0f3d1e; --text:#7cff9e; --muted:#3d8b58;
+  --accent:#00ff66; --accent2:#aaff00; --good:#00ff66; --warn:#ffee00; --bad:#ff3355;
+}
+body{ background:var(--bg); color:var(--text); font-family:var(--font); min-height:100vh; transition:background .4s,color .4s; }
+html[data-theme="terminal"] body, html[data-theme="terminal"] * { font-family:'Cascadia Code','JetBrains Mono',Consolas,monospace !important; }
+
+/* Décor animé (masqué en Lumen) */
+.bgfx{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+.blob{position:absolute;border-radius:50%;filter:blur(90px);opacity:.25;animation:float 16s ease-in-out infinite alternate}
+.b1{width:380px;height:380px;top:-90px;right:4%;background:var(--accent)}
+.b2{width:300px;height:300px;bottom:-70px;left:-60px;background:var(--accent2);animation-delay:-5s}
+.b3{width:220px;height:220px;top:42%;left:46%;opacity:.12;animation-delay:-9s}
+html[data-theme="lumen"] .bgfx{display:none}
+.gridlines{position:absolute;inset:0;background-image:linear-gradient(rgba(148,163,184,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(148,163,184,.05) 1px,transparent 1px);background-size:46px 46px;mask-image:radial-gradient(circle at 50% 15%,#000 25%,transparent 70%)}
+html[data-theme="lumen"] .gridlines{display:none}
+html[data-theme="terminal"] .gridlines{background-image:linear-gradient(rgba(0,255,102,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(0,255,102,.06) 1px,transparent 1px);display:block}
+@keyframes float{from{transform:translate(0,0)}to{transform:translate(-30px,24px) scale(1.07)}}
+
+/* Header + switcher de thème */
+.topbar{position:relative;z-index:2;display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;padding:22px 28px;max-width:1400px;margin:0 auto}
+.brand{display:flex;align-items:center;gap:12px}
+.logo{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;font-weight:900;font-size:18px;color:#fff;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));box-shadow:0 0 22px color-mix(in srgb,var(--accent) 55%,transparent)}
+h1{font-size:clamp(1.1rem,2.4vw,1.6rem);letter-spacing:-.02em}
+.sub{font-size:.78rem;color:var(--muted);margin-top:2px}
+.switcher{display:flex;gap:6px;background:color-mix(in srgb,var(--panel) 90%,transparent);border:1px solid var(--border);border-radius:14px;padding:5px;backdrop-filter:blur(10px)}
+.switcher button{border:0;background:transparent;color:var(--muted);padding:8px 14px;border-radius:10px;font-size:.8rem;font-weight:700;cursor:pointer;transition:.25s}
+.switcher button.active{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;box-shadow:0 4px 16px color-mix(in srgb,var(--accent) 40%,transparent)}
+.switcher button:not(.active):hover{color:var(--text)}
+
+/* Layout contenu */
+main{position:relative;z-index:2;max-width:1400px;margin:0 auto;padding:6px 28px 60px;display:grid;gap:18px}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+@media(max-width:1000px){.kpis{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:560px){.kpis{grid-template-columns:1fr}}
+.card{background:color-mix(in srgb,var(--panel) 88%,transparent);border:1px solid var(--border);border-radius:var(--radius);padding:20px;backdrop-filter:blur(14px);box-shadow:var(--shadow);transition:transform .25s,box-shadow .25s,border-color .25s}
+.card:hover{transform:translateY(-3px);border-color:color-mix(in srgb,var(--accent) 45%,var(--border));box-shadow:0 22px 50px rgba(2,6,23,.55),0 0 26px color-mix(in srgb,var(--accent) 14%,transparent)}
+.label{font-size:.66rem;text-transform:uppercase;letter-spacing:.14em;color:var(--muted);font-weight:800}
+.big{font-size:clamp(1.5rem,2.6vw,2.1rem);font-weight:800;margin-top:6px;line-height:1.1}
+.glow-a{color:var(--accent);text-shadow:0 0 20px color-mix(in srgb,var(--accent) 50%,transparent)}
+.glow-g{color:var(--good);text-shadow:0 0 20px color-mix(in srgb,var(--good) 45%,transparent)}
+.glow-w{color:var(--warn);text-shadow:0 0 20px color-mix(in srgb,var(--warn) 45%,transparent)}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:.68rem;font-weight:800;border-radius:9999px;padding:4px 11px;margin-top:8px}
+.chip.up{background:color-mix(in srgb,var(--good) 16%,transparent);color:var(--good);border:1px solid color-mix(in srgb,var(--good) 40%,transparent)}
+.chip.dn{background:color-mix(in srgb,var(--bad) 16%,transparent);color:var(--bad);border:1px solid color-mix(in srgb,var(--bad) 40%,transparent)}
+
+.row2{display:grid;grid-template-columns:5fr 4fr;gap:18px}
+@media(max-width:960px){.row2{grid-template-columns:1fr}}
+h2{font-size:.95rem;font-weight:700;margin-bottom:14px;display:flex;align-items:center;gap:8px}
+h2 .dot{width:8px;height:8px;border-radius:50%;box-shadow:0 0 10px currentColor}
+
+/* Donut conic */
+.donut-wrap{display:flex;align-items:center;gap:18px}
+.donut{position:relative;width:150px;height:150px;border-radius:50%;flex-shrink:0;box-shadow:0 0 30px color-mix(in srgb,var(--accent) 16%,transparent)}
+.donut::after{content:'';position:absolute;inset:24px;border-radius:50%;background:var(--panel);border:1px solid var(--border)}
+.donut .hole{position:absolute;inset:0;display:grid;place-items:center;text-align:center;z-index:1}
+.donut .hole strong{font-size:.95rem}.donut .hole small{display:block;font-size:.6rem;color:var(--muted)}
+.legend{flex:1;display:flex;flex-direction:column;gap:7px;min-width:0}
+.legend li{display:flex;align-items:center;gap:8px;font-size:.73rem;list-style:none}
+.sw{width:10px;height:10px;border-radius:3px;flex-shrink:0}
+.legend .nm{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text)}
+.legend b{font-size:.7rem}.legend small{color:var(--muted);width:34px;text-align:right}
+
+/* Barres verticales */
+.vbars{display:flex;align-items:flex-end;gap:8px;height:190px;padding-top:26px}
+.vb{flex:1;display:flex;align-items:flex-end;justify-content:center;position:relative;height:100%}
+.vb .fill{width:100%;max-width:30px;border-radius:6px 6px 2px 2px;background:linear-gradient(180deg,var(--accent),color-mix(in srgb,var(--accent) 25%,transparent));transform-origin:bottom;animation:growY .9s cubic-bezier(.22,1,.36,1) both;transition:filter .2s}
+.vb:hover .fill{filter:brightness(1.4)}
+.vb.hot .fill{background:linear-gradient(180deg,color-mix(in srgb,var(--accent2) 90%,#fff),color-mix(in srgb,var(--accent2) 30%,transparent));box-shadow:0 0 18px color-mix(in srgb,var(--accent2) 55%,transparent)}
+.vb .val{position:absolute;bottom:calc(100% - 6px);transform:translateY(-100%);font-size:.58rem;font-weight:700;color:var(--text);white-space:nowrap;text-shadow:0 0 9px color-mix(in srgb,var(--accent) 45%,transparent)}
+.vb .mo{position:absolute;bottom:-20px;font-size:.6rem;color:var(--muted);white-space:nowrap}
+@keyframes growY{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+
+/* Liste transactions */
+.tx{display:flex;flex-direction:column;gap:11px}
+.tx li{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:13px;background:color-mix(in srgb,var(--bg) 55%,transparent);border:1px solid var(--border);transition:border-color .2s,background .2s;list-style:none}
+.tx li:hover{border-color:color-mix(in srgb,var(--accent) 50%,var(--border));background:color-mix(in srgb,var(--accent) 7%,transparent)}
+.tx .ic{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;font-size:1rem;background:color-mix(in srgb,var(--accent) 15%,var(--panel));border:1px solid var(--border);flex-shrink:0}
+.tx .inf{flex:1;min-width:0}.tx .inf b{display:block;font-size:.82rem}.tx .inf span{font-size:.68rem;color:var(--muted)}
+.amt{font-weight:800;font-size:.85rem}
+.amt.in{color:var(--good)}.amt.out{color:var(--bad)}
+.badge{font-size:.62rem;font-weight:800;border-radius:9999px;padding:3px 10px;background:color-mix(in srgb,var(--warn) 15%,transparent);color:var(--warn);border:1px solid color-mix(in srgb,var(--warn) 40%,transparent)}
+
+/* Footer thèmes */
+.foot{position:relative;z-index:2;text-align:center;padding:8px 20px 34px;color:var(--muted);font-size:.75rem}
+.note{max-width:900px;margin:0 auto 26px;font-size:.8rem;color:var(--muted);text-align:center;line-height:1.5;position:relative;z-index:2}
+</style>
+</head>
+<body data-theme="aurora">
+<div class="bgfx"><span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span><span class="gridlines"></span></div>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="logo">N</div>
+    <div><h1>NEXUS Finance — Galerie frontend</h1><p class="sub">4 modèles premium · même application, 4 identité visuelle · commutation instantanée</p></div>
+  </div>
+  <nav class="switcher" id="sw">
+    <button data-t="aurora" class="active">🌌 Aurora Glass</button>
+    <button data-t="obsidian">⚡ Obsidienne Néon</button>
+    <button data-t="lumen">☀️ Lumen Épuré</button>
+    <button data-t="terminal">💻 Terminal Cyber</button>
+  </nav>
+</header>
+
+<p class="note">Chaque modèle applique la même architecture (KPIs, graphiques pur CSS, liste de transactions) avec sa propre palette, ses effets et son ambiance. Le thème choisi devient la nouvelle identité de NEXUS Finance — il suffit ensuite de l'intégrer aux composants Vue existants.</p>
+
+<main>
+  <section class="kpis">
+    <article class="card"><p class="label">Solde total</p><p class="big glow-a">23 481,90 €</p><span class="chip up">▲ +4,2 % ce mois</span></article>
+    <article class="card"><p class="label">Revenus du mois</p><p class="big glow-g">4 350,00 €</p><span class="chip up">▲ +180 € vs N-1</span></article>
+    <article class="card"><p class="label">Dépenses récurrentes</p><p class="big" style="color:var(--warn);text-shadow:0 0 20px color-mix(in srgb,var(--warn) 45%,transparent)">1 180,94 €</p><span class="chip dn">2 échéances à venir</span></article>
+    <article class="card"><p class="label">Taux d'épargne</p><p class="big glow-g">27,3 %</p><span class="chip up">Objectif 30 % — 89 %</span></article>
+  </section>
+
+  <section class="row2">
+    <article class="card">
+      <h2><span class="dot" style="color:var(--accent);background:var(--accent)"></span>Répartition des dépenses — décembre</h2>
+      <div class="donut-wrap">
+        <div class="donut"><div class="hole"><div><strong>3 937 €</strong><small>ce mois</small></div></div></div>
+        <ul class="legend">
+          <li><span class="sw" style="background:var(--accent)"></span><span class="nm">Logement & charges</span><b>1 903 €</b><small>48 %</small></li>
+          <li><span class="sw" style="background:var(--accent2)"></span><span class="nm">Alimentation</span><b>756 €</b><small>19 %</small></li>
+          <li><span class="sw" style="background:var(--warn)"></span><span class="nm">Transport</span><b>483 €</b><small>12 %</small></li>
+          <li><span class="sw" style="background:var(--bad)"></span><span class="nm">Abonnements & santé</span><b>409 €</b><small>10 %</small></li>
+          <li><span class="sw" style="background:color-mix(in srgb,var(--muted) 60%,var(--panel))"></span><span class="nm">Autres</span><b>386 €</b><small>10 %</small></li>
+        </ul>
+      </div>
+    </article>
+    <article class="card">
+      <h2><span class="dot" style="color:var(--good);background:var(--good)"></span>Flux — 8 derniers mois</h2>
+      <div class="vbars" id="vb"></div>
+    </article>
+  </section>
+
+  <section class="card">
+    <h2><span class="dot" style="color:var(--warn);background:var(--warn)"></span>Transactions récentes</h2>
+    <ul class="tx">
+      <li><span class="ic">🍎</span><div class="inf"><b>Marché du centre — Courses</b><span>Aujourd'hui · Alimentation · Carte n°4</span></div><span class="amt out">− 87,32 €</span></li>
+      <li><span class="ic">💼</span><div class="inf"><b>Virement reçu — Salaire DEC</b><span>16/12 · Revenus · Compte courant</span></div><span class="amt in">+ 3 120,00 €</span></li>
+      <li><span class="ic">📺</span><div class="inf"><b>Netflix — Abonnement mensuel</b><span>14/12 · Abonnements · Prélevement auto</span></div><span class="amt out">− 13,99 €</span></li>
+      <li><span class="ic">⛽</span><div class="inf"><b>Station Total — Carburant</b><span>12/12 · Transport · Carte n°2</span></div><span class="amt out">− 64,50 €</span></li>
+      <li><span class="ic">🏠</span><div class="inf"><b>Loyer appartement — Prélevement</b><span>Échéance dans 3 j · Logement <span class="badge">⏰ alerte programmée</span></span></div><span class="amt out">− 1 155,95 €</span></li>
+    </ul>
+  </section>
+</main>
+
+<footer class="foot">NEXUS Finance · modèle frontend — galerie locale, aucune donnée réelle affichée (aperçu design)</footer>
+
+<script>
+// Barres du flux (données fictives d'illustration — design uniquement)
+const flux=[['Jui',1890],['Aoû',2140],['Sep',1765],['Oct',2310],['Nov',1998],['Déc',2480]];
+const max=Math.max(...flux.map(f=>f[1]));
+document.getElementById('vb').innerHTML=flux.map(([m,v],i)=>`<div class="vb${i===flux.length-1?' hot':''}" title="${m} : ${v} €"><div class="fill" style="height:${Math.max(4,(v/max)*100)}%;animation-delay:${i*70}ms"></div><span class="mo">${m}</span></div>`).join('');
+
+// Donut en conic-gradient (aperçu cohérent avec le thème actif)
+function paintDonut(){
+  const cs=getComputedStyle(document.body);
+  const colors=[cs.getPropertyValue('--accent'),cs.getPropertyValue('--accent2'),cs.getPropertyValue('--warn'),cs.getPropertyValue('--bad'),'color-mix(in srgb, var(--muted) 60%, var(--panel))'];
+  const parts=colors.map((c,i)=>{const a=(i/5)*360;return `${c} ${a*0.86+ i*32}deg ${(a*0.86)+ (i+1)*32 - 2}deg`;});
+  document.querySelector('.donut').style.background=`conic-gradient(${parts.join(',')})`;
+}
+paintDonut();
+
+// Switcher de thème
+document.getElementById('sw').addEventListener('click',e=>{
+  const btn=e.target.closest('button'); if(!btn)return;
+  document.querySelectorAll('#sw button').forEach(b=>b.classList.toggle('active',b===btn));
+  document.body.setAttribute('data-theme',btn.dataset.t);
+  paintDonut();
+});
+</script>
+</body>
+</html>

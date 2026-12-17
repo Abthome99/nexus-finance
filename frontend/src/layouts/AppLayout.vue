@@ -50,6 +50,7 @@
             </nav>
 
             <div class="border-t border-white/10 p-4">
+                <div class="mb-3 flex justify-end"><ThemeToggle /></div>
                 <p class="truncate text-xs font-semibold text-white">{{ auth.user?.name ?? 'Compte' }}</p>
                 <p class="truncate text-[11px] text-slate-500">{{ auth.user?.email ?? '' }}</p>
                 <button @click="onLogout" class="mt-2 flex w-full items-center justify-center gap-2 rounded-lg bg-white/5 px-3 py-2 text-xs font-semibold text-slate-300 transition hover:bg-red-500/15 hover:text-red-300">
@@ -63,6 +64,7 @@
         <div class="flex min-w-0 flex-1 flex-col">
             <!-- Barre mobile (petits écrans) : menu + titre page -->
             <header class="flex h-14 items-center gap-3 border-b border-slate-200 bg-white px-4 lg:hidden dark:border-slate-800 dark:bg-slate-900">
+                <ThemeToggle />
                 <button @click="mobileOpen = !mobileOpen" class="rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800" aria-label="Menu">
                     <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24"><path stroke-linecap="round" d="M3.75 6.75h20.5M3.75 12h20.5M3.75 17.25h20.5" /></svg>
                 </button>
@@ -144,6 +146,8 @@ const module9Children = [
 const isActive = (name: string) => route.name === name;
 const isModule9Active = computed(() => module9Children.some((c) => c.name === String(route.name)));
 const groupOpen = ref(isModule9Active.value);
+
+import ThemeToggle from '../components/ThemeToggle.vue';
 
 const onLogout = () => { auth.logout(); window.location.href = '/login'; };
 </script>

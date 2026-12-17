@@ -62,6 +62,51 @@
 
         <!-- ===== CONTENU ===== -->
         <div class="relative z-10 flex min-w-0 flex-1 flex-col">
+
+            <!-- Barre supérieure desktop : alertes + profil (verre) -->
+            <div class="hidden items-center justify-end gap-3 px-6 pt-4 lg:flex">
+                <!-- Cloche des alertes récurrentes -->
+                <div class="relative">
+                    <button @click="toggleNotifs" aria-label="Alertes"
+                        class="relative rounded-xl border border-white/10 bg-white/5 p-2.5 text-lg leading-none text-slate-300 backdrop-blur transition hover:border-cyan-400/40 hover:bg-cyan-500/15 hover:text-white">
+                        🔔
+                        <span v-if="notifBadge > 0"
+                            class="absolute -right-1.5 -top-1.5 grid h-5 w-5 place-items-center rounded-full bg-gradient-to-br from-rose-500 to-pink-600 text-[10px] font-black text-white shadow-[0_0_10px_rgba(244,63,94,.6)]">
+                            {{ notifBadge > 9 ? '9+' : notifBadge }}
+                        </span>
+                    </button>
+                    <div v-if="notifOpen" class="absolute right-0 top-full z-30 mt-2 w-80 rounded-2xl border border-white/15 bg-slate-950/85 p-4 shadow-[0_18px_46px_rgba(2,6,23,.6)] backdrop-blur-2xl">
+                        <p class="mb-3 text-xs font-bold uppercase tracking-wide text-slate-400">Alertes récentes</p>
+                        <ul v-if="notifs.length" class="max-h-72 space-y-2.5 overflow-y-auto pr-1">
+                            <li v-for="n in notifs.slice(0, 6)" :key="n.id" class="flex items-start gap-2.5 rounded-lg border border-white/5 bg-white/[.04] px-2.5 py-2">
+                                <span class="mt-1 h-2 w-2 shrink-0 rounded-full shadow-[0_0_6px_currentColor]" :style="{ color: n.type === 'anomaly' ? '#fb7185' : '#fbbf24', background: 'currentColor' }"></span>
+                                <div class="min-w-0">
+                                    <p class="truncate text-xs font-semibold text-white">{{ n.title }}</p>
+                                    <p class="line-clamp-2 text-[11px] leading-snug text-slate-400">{{ n.body }}</p>
+                                </div>
+                            </li>
+                        </ul>
+                        <p v-else class="text-xs text-slate-500">Aucune alerte — tout est en ordre ✓</p>
+                    </div>
+                </div>
+
+                <!-- Profil -->
+                <div class="relative">
+                    <button @click="profileOpen = !profileOpen"
+                        class="flex items-center gap-2.5 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 backdrop-blur transition hover:border-violet-400/40">
+                        <span class="grid h-8 w-8 place-items-center rounded-full bg-gradient-to-br from-cyan-500 to-violet-600 text-xs font-black text-white shadow-[0_0_12px_rgba(99,102,241,.5)]">{{ initials }}</span>
+                        <span class="max-w-[140px] truncate text-sm font-semibold text-slate-200">{{ auth.user?.name ?? 'Compte' }}</span>
+                        <svg class="h-3.5 w-3.5 text-slate-400 transition-transform" :class="profileOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6" /></svg>
+                    </button>
+                    <div v-if="profileOpen" class="absolute right-0 top-full z-30 mt-2 w-56 rounded-2xl border border-white/15 bg-slate-950/85 p-2 shadow-[0_18px_46px_rgba(2,6,23,.6)] backdrop-blur-2xl">
+                        <p class="truncate px-3 py-1.5 text-xs text-slate-400">{{ auth.user?.email ?? '' }}</p>
+                        <div class="my-1 border-t border-white/10"></div>
+                        <button @click="onLogout" class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-rose-300 transition hover:bg-rose-500/15">
+                            ⎋ Déconnexion
+                        </button>
+                    </div>
+                </div>
+            </div>
             <!-- Barre mobile (petits écrans) : menu + titre page — verre givré -->
             <header class="relative z-10 flex h-14 items-center gap-3 border-b border-white/10 bg-slate-950/45 px-4 backdrop-blur-xl lg:hidden">
                 <ThemeToggle />
@@ -148,6 +193,29 @@ const isModule9Active = computed(() => module9Children.some((c) => c.name === St
 const groupOpen = ref(isModule9Active.value);
 
 import ThemeToggle from '../components/ThemeToggle.vue';
+import { api } from '../api/client';
+
+// --- Cloche d'alertes récurrentes (données réelles via API) ---
+const notifOpen = ref(false);
+const profileOpen = ref(false);
+const notifs = ref<{ id: number; title: string; body: string; type: string }[]>([]);
+const notifBadge = computed(() => Math.min(notifs.value.length, 99));
+
+async function toggleNotifs() {
+    notifOpen.value = !notifOpen.value;
+    profileOpen.value = false;
+    if (notifOpen.value && notifs.value.length === 0) {
+        try {
+            const raw = await api<unknown>('/recurring/notifications?limit=20');
+            notifs.value = Array.isArray(raw) ? (raw as { id: number; title: string; body: string; type: string }[]) : [];
+        } catch { notifs.value = []; }
+    }
+}
+
+const initials = computed(() => {
+    const n = auth.user?.name ?? 'U';
+    return n.split(/\s+/).slice(0, 2).map((p) => p[0]?.toUpperCase() ?? '').join('') || 'U';
+});
 
 const onLogout = () => { auth.logout(); window.location.href = '/login'; };
 </script>

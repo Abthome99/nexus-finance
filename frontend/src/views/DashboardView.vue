@@ -1,165 +1,390 @@
 <template>
-    <div class="mx-auto max-w-6xl space-y-6">
-        <header class="flex items-center justify-between">
-            <div>
-                <h1 class="text-2xl font-bold text-slate-900 dark:text-white">Tableau de bord</h1>
-                <p class="text-sm text-slate-500 dark:text-slate-400">{{ auth.household?.name ?? 'Mon foyer' }} · {{ monthLabel }}</p>
+    <div class="mx-auto max-w-7xl space-y-5 pb-10">
+
+        <!-- ═══════ HERO : salutation + mois ═══════ -->
+        <section class="relative overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-r from-indigo-950/80 via-slate-900/70 to-violet-950/70 p-6 shadow-[0_24px_60px_rgba(2,6,23,.45)] backdrop-blur-xl">
+            <!-- Halos décoratifs + silhouette de montagnes CSS/SVG -->
+            <span aria-hidden="true" class="pointer-events-none absolute -top-16 right-[16%] h-56 w-56 rounded-full bg-cyan-500/15 blur-[70px]"></span>
+            <span aria-hidden="true" class="pointer-events-none absolute -bottom-20 left-[4%] h-52 w-52 rounded-full bg-violet-600/15 blur-[80px]"></span>
+            <svg aria-hidden="true" class="pointer-events-none absolute inset-x-0 bottom-0 h-24 w-full opacity-[.14]" viewBox="0 0 1200 120" preserveAspectRatio="none">
+                <path d="M0 96 L140 52 L260 84 L420 30 L560 78 L700 44 L840 88 L1000 38 L1200 92 L1200 120 L0 120 Z" fill="url(#mtn)"/>
+                <defs><linearGradient id="mtn" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#67e8f9"/><stop offset="100%" stop-color="#a78bfa"/></linearGradient></defs>
+            </svg>
+
+            <div class="relative z-10 flex flex-wrap items-start justify-between gap-4">
+                <div>
+                    <h1 class="text-2xl font-extrabold tracking-tight text-white sm:text-3xl">Bonjour {{ firstName }} 👋</h1>
+                    <p class="mt-1 text-sm text-slate-300/80">Voici un aperçu de votre situation financière en direct.</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button @click="load" class="rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-xs font-semibold text-slate-200 backdrop-blur transition hover:border-cyan-400/40 hover:bg-cyan-500/15" :disabled="loading">⟳ {{ loading ? '…' : 'Rafraîchir' }}</button>
+                    <span class="rounded-xl border border-white/15 bg-white/10 px-3.5 py-2 text-xs font-semibold text-slate-200 backdrop-blur">📅 {{ monthLabel }} ▾</span>
+                </div>
             </div>
-            <button @click="loadAll" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                Rafraîchir
-            </button>
-        </header>
-
-        <!-- KPIs -->
-        <section class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div v-for="kpi in kpis" :key="kpi.label" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-800">
-                <p class="text-xs font-medium uppercase tracking-wide text-slate-400">{{ kpi.label }}</p>
-                <p class="mt-1 text-2xl font-bold" :class="kpi.color ?? 'text-slate-900 dark:text-white'">{{ kpi.value }}</p>
-            </div>
         </section>
 
-        <!-- Dépenses par catégorie (ECharts) -->
-        <section v-if="categorySpend.length" class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-700 dark:bg-slate-800">
-            <h2 class="mb-3 text-sm font-bold text-slate-700 dark:text-slate-200">Dépenses par catégorie ({{ monthLabel }})</h2>
-            <div ref="chartEl" class="h-64 w-full"></div>
-        </section>
-        <section v-else class="rounded-2xl border border-dashed border-slate-300 bg-white/50 p-8 text-center dark:border-slate-700">
-            <p class="text-sm text-slate-400">Aucune dépense ce mois-ci. Ajoutez vos premières transactions pour voir vos graphiques.</p>
+        <!-- ═══════ KPIs ═══════ -->
+        <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <article v-for="k in kpis" :key="k.label"
+                class="group relative overflow-hidden rounded-2xl border p-5 backdrop-blur-xl transition hover:-translate-y-1"
+                :class="k.cardCls">
+                <span aria-hidden="true" class="pointer-events-none absolute -right-8 -top-8 h-24 w-24 rounded-full blur-2xl opacity-40" :style="{ background: k.glow }"></span>
+                <div class="flex items-center gap-3">
+                    <span class="grid h-11 w-11 place-items-center rounded-xl text-xl shadow-lg" :style="{ background: k.iconBg, boxShadow: `0 0 22px ${k.glow}` }">{{ k.icon }}</span>
+                    <div class="min-w-0">
+                        <p class="truncate text-xs font-semibold uppercase tracking-wide text-slate-300/80">{{ k.label }}</p>
+                        <p class="mt-0.5 truncate text-2xl font-extrabold text-white">{{ k.value }}</p>
+                    </div>
+                </div>
+                <div class="mt-4 flex items-end justify-between gap-3">
+                    <p v-if="k.trend !== null" class="flex items-center gap-1 text-xs font-bold"
+                        :class="k.trend >= 0 ? 'text-emerald-300' : 'text-rose-300'">
+                        {{ k.trend >= 0 ? '▲' : '▼' }} {{ Math.abs(k.trend).toFixed(1) }} % <span class="font-normal text-slate-400">vs mois préc.</span>
+                    </p>
+                    <p v-else class="text-xs text-slate-500">Tendance indisponible</p>
+                    <!-- Mini-sparkline CSS (6 derniers mois) -->
+                    <div class="flex h-9 items-end gap-[3px]" :title="'Derniers 6 mois'">
+                        <span v-for="(v, i) in k.spark" :key="i" class="w-2 rounded-t-sm"
+                            :style="{ height: Math.max(12, (v / k.sparkMax) * 100) + '%', background: k.sparkColor, opacity: .45 + (i / Math.max(1, k.spark.length - 1)) * .55 }"></span>
+                    </div>
+                </div>
+            </article>
         </section>
 
-        <!-- Dernières transactions + budgets -->
-        <section class="grid gap-4 lg:grid-cols-2">
-            <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-700 dark:bg-slate-800">
-                <h2 class="mb-3 text-sm font-bold text-slate-700 dark:text-slate-200">Dernières transactions</h2>
-                <ul v-if="recent.length" class="space-y-3">
-                    <li v-for="t in recent" :key="t.id" class="flex items-center justify-between gap-3 text-sm">
-                        <div class="min-w-0">
-                            <p class="truncate font-medium text-slate-800 dark:text-slate-100">{{ t.description || labelOf(t.type) }}</p>
-                            <p class="text-xs text-slate-400">{{ t.date }} · {{ typeName(t.type) }}</p>
+        <!-- ═══════ Rangée principale : évolution · budgets · assistant ═══════ -->
+        <section class="grid gap-4 xl:grid-cols-[1.9fr_1.15fr_1fr]">
+
+            <!-- Évolution financière -->
+            <article class="rounded-2xl border border-white/10 bg-slate-950/45 p-5 backdrop-blur-xl">
+                <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+                    <h2 class="flex items-center gap-2 text-sm font-bold text-white">📊 Évolution financière</h2>
+                    <div class="flex rounded-xl border border-white/10 bg-white/5 p-1 text-xs font-semibold">
+                        <button v-for="p in periods" :key="p.key" @click="period = p.key"
+                            class="rounded-lg px-2.5 py-1 transition" :class="period === p.key ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-white shadow' : 'text-slate-400 hover:text-white'">{{ p.label }}</button>
+                    </div>
+                </div>
+                <div v-if="evolution.labels.length" ref="chartEl" class="h-64 w-full"></div>
+                <p v-else class="py-16 text-center text-sm text-slate-500">Pas encore assez de transactions pour afficher la courbe.</p>
+            </article>
+
+            <!-- Budgets du mois -->
+            <article class="rounded-2xl border border-white/10 bg-slate-950/45 p-5 backdrop-blur-xl">
+                <div class="mb-4 flex items-center justify-between">
+                    <h2 class="flex items-center gap-2 text-sm font-bold text-white">🎯 Budgets du mois</h2>
+                    <router-link to="/budgets" class="text-xs font-semibold text-cyan-300 transition hover:text-cyan-200">Voir tout →</router-link>
+                </div>
+                <ul v-if="budgetRows.length" class="space-y-4">
+                    <li v-for="b in budgetRows" :key="b.id">
+                        <div class="flex items-center justify-between gap-2 text-xs">
+                            <span class="truncate font-medium text-slate-200">{{ b.icon }} {{ b.name }}</span>
+                            <span class="shrink-0 text-slate-400">{{ money(b.spent) }} / {{ money(b.limit) }} €</span>
                         </div>
-                        <span class="shrink-0 font-bold" :class="Number(t.amount) >= 0 ? 'text-emerald-600' : 'text-rose-600'">
-                            {{ Number(t.amount) >= 0 ? '+' : '' }}{{ fmtEUR(Math.abs(Number(t.amount))) }}
+                        <div class="mt-1.5 h-2 overflow-hidden rounded-full bg-white/10">
+                            <div class="h-full rounded-full transition-all duration-700" :style="{ width: Math.min(100, b.pct) + '%', background: b.barColor }"></div>
+                        </div>
+                        <p class="mt-1 text-right text-[11px] font-bold" :style="{ color: b.textColor }">{{ Math.round(b.pct) }} %</p>
+                    </li>
+                </ul>
+                <p v-else class="py-12 text-center text-sm text-slate-500">Aucun budget défini — créez-en dans Budgets.</p>
+            </article>
+
+            <!-- Assistant IA -->
+            <article class="relative overflow-hidden rounded-2xl border border-violet-400/25 bg-gradient-to-b from-violet-950/60 to-slate-950/50 p-5 backdrop-blur-xl">
+                <span aria-hidden="true" class="pointer-events-none absolute -right-10 -top-10 h-28 w-28 rounded-full bg-violet-500/20 blur-3xl"></span>
+                <div class="mb-3 flex items-center justify-between">
+                    <h2 class="flex items-center gap-2 text-sm font-bold text-white">✨ Assistant IA</h2>
+                    <span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-bold text-emerald-300">
+                        <span class="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"></span> Local · Ollama
+                    </span>
+                </div>
+                <p class="mb-4 text-xs leading-relaxed text-slate-300/90">
+                    Posez vos questions sur vos finances : analyses, optimisations et simulations — traitées exclusivement par votre IA locale, aucune donnée financière ne quitte ce serveur.
+                </p>
+                <div class="space-y-2">
+                    <button v-for="q in aiQuick" :key="q.label" @click="router.push('/assistant')"
+                        class="flex w-full items-center justify-between rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5 text-xs font-semibold text-slate-200 transition hover:border-violet-400/40 hover:bg-violet-500/15">
+                        {{ q.label }} <span class="text-violet-300">↗</span>
+                    </button>
+                </div>
+            </article>
+        </section>
+
+        <!-- ═══════ Rangée basse : transactions récentes · charges récurrentes ═══════ -->
+        <section class="grid gap-4 xl:grid-cols-[1.6fr_1fr]">
+
+            <article class="rounded-2xl border border-white/10 bg-slate-950/45 p-5 backdrop-blur-xl">
+                <div class="mb-4 flex items-center justify-between">
+                    <h2 class="flex items-center gap-2 text-sm font-bold text-white">🧾 Transactions récentes</h2>
+                    <router-link to="/transactions" class="text-xs font-semibold text-cyan-300 transition hover:text-cyan-200">Voir tout →</router-link>
+                </div>
+                <ul v-if="recentTx.length" class="space-y-3">
+                    <li v-for="t in recentTx" :key="t.id" class="flex items-center gap-3 rounded-xl border border-white/5 bg-white/[.04] px-3 py-2.5 transition hover:border-cyan-400/25">
+                        <span class="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-slate-700 to-slate-800 text-base">{{ t.icon }}</span>
+                        <div class="min-w-0 flex-1">
+                            <p class="truncate text-sm font-semibold text-white">{{ t.description || 'Transaction' }}</p>
+                            <p class="truncate text-[11px] text-slate-400">{{ t.meta }}</p>
+                        </div>
+                        <span class="shrink-0 text-sm font-extrabold" :class="t.amount >= 0 ? 'text-emerald-300' : 'text-rose-300'">
+                            {{ t.amount >= 0 ? '+' : '' }}{{ money(Math.abs(t.amount)) }} €
                         </span>
                     </li>
                 </ul>
-                <p v-else class="text-sm text-slate-400">Aucune transaction pour le moment.</p>
-            </div>
+                <p v-else class="py-12 text-center text-sm text-slate-500">Aucune transaction enregistrée.</p>
+            </article>
 
-            <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-700 dark:bg-slate-800">
-                <h2 class="mb-3 text-sm font-bold text-slate-700 dark:text-slate-200">Budgets en cours</h2>
-                <ul v-if="budgets.length" class="space-y-4">
-                    <li v-for="b in budgets.slice(0, 5)" :key="b.id">
-                        <div class="mb-1 flex justify-between text-sm">
-                            <span class="font-medium text-slate-700 dark:text-slate-200">{{ categoryName(b.category_id) }} — Global</span>
-                            <span :class="percentClass(b.percent)" class="font-bold">{{ b.percent }} %</span>
-                        </div>
-                        <div class="h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700">
-                            <div class="h-full rounded-full transition-all" :class="barClass(b.percent)" :style="{ width: Math.min(100, b.percent) + '%' }"></div>
-                        </div>
-                        <p class="mt-1 text-xs text-slate-400">{{ fmtEUR(b.consumed) }} / {{ fmtEUR(b.amount_limit) }}</p>
-                    </li>
-                </ul>
-                <p v-else class="text-sm text-slate-400">Aucun budget défini. Créez vos premières enveloppes.</p>
-            </div>
+            <article class="rounded-2xl border border-white/10 bg-slate-950/45 p-5 backdrop-blur-xl">
+                <div class="mb-4 flex items-center justify-between">
+                    <h2 class="flex items-center gap-2 text-sm font-bold text-white">🔁 Charges récurrentes</h2>
+                    <router-link to="/subscriptions/calendar" class="text-xs font-semibold text-cyan-300 transition hover:text-cyan-200">Calendrier →</router-link>
+                </div>
+                <div v-if="recurTotal > 0" class="flex items-center gap-5">
+                    <div class="relative h-36 w-36 shrink-0 rounded-full"
+                        :style="{ background: `conic-gradient(#38bdf8 0deg ${recurPctA}deg, #a78bfa ${recurPctA}deg 360deg)` }">
+                        <span class="absolute inset-[18%] grid place-items-center rounded-full bg-slate-950/90 text-center">
+                            <span><strong class="block text-sm text-white">{{ money(recurTotal) }}</strong><small class="text-[10px] text-slate-400">€/mois</small></span>
+                        </span>
+                    </div>
+                    <ul class="min-w-0 flex-1 space-y-2.5 text-xs">
+                        <li class="flex items-center gap-2">
+                            <span class="h-2.5 w-2.5 rounded-sm bg-cyan-400"></span>
+                            <span class="min-w-0 flex-1 truncate text-slate-300">Charges fixes ({{ chargesRow.count }})</span>
+                            <strong class="text-white">{{ money(chargesRow.monthly_equivalent) }} €</strong>
+                        </li>
+                        <li class="flex items-center gap-2">
+                            <span class="h-2.5 w-2.5 rounded-sm bg-violet-400"></span>
+                            <span class="min-w-0 flex-1 truncate text-slate-300">Abonnements ({{ subsRow.count }})</span>
+                            <strong class="text-white">{{ money(subsRow.monthly_equivalent) }} €</strong>
+                        </li>
+                        <li class="border-t border-white/10 pt-2 text-[11px] text-slate-400">Soit {{ money(recurTotal * 12) }} € / an — hors imprévus.</li>
+                    </ul>
+                </div>
+                <p v-else class="py-12 text-center text-sm text-slate-500">Aucune charge ou abonnement actif pour le moment.</p>
+            </article>
         </section>
 
-        <p v-if="error" class="rounded-lg bg-red-50 px-4 py-3 text-sm font-medium text-red-600 dark:bg-red-900/30 dark:text-red-300">{{ error }}</p>
+        <p v-if="loadError" class="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm font-medium text-rose-300">{{ loadError }}</p>
     </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onBeforeUnmount, ref } from 'vue';
-import * as echarts from 'echarts';
-import { useAuthStore } from '../stores/auth';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { useRouter } from 'vue-router';
 import { api, asList, fmtEUR } from '../api/client';
+import { useAuthStore } from '../stores/auth';
 
-interface Account { id: string; name: string; type: string; balance: number | string; initial_balance: number | string; }
-interface Tx { id: number; date: string; type: string; amount: string; description?: string; category_id?: string | null; status?: string; }
-interface Budget { id: number; category_id?: string | null; amount_limit: string; consumed: number; percent: number; alert_level?: string | null; }
-interface Category { id: string; name: string; icon?: string; color?: string; }
-
+const router = useRouter();
 const auth = useAuthStore();
-const error = ref('');
-const accounts = ref<Account[]>([]);
+
+const money = (v: number) => fmtEUR(Number.isFinite(v) ? v : 0);
+
+// ---------- état ----------
+const loading = ref(false);
+const loadError = ref('');
+const period = ref<'7j' | '30j' | '3m' | '1a' | 'tout'>('3m');
+const periods: { key: typeof period.value; label: string }[] = [
+    { key: '7j', label: '7j' }, { key: '30j', label: '30j' }, { key: '3m', label: '3m' },
+    { key: '1a', label: '1a' }, { key: 'tout', label: 'Tout' },
+];
+
+interface Tx { id: number | string; date: string; type: string; amount: number | string; description?: string; category_id?: string | null; }
+interface Account { id: string; name: string; balance: number | string; initial_balance?: number | string; }
+interface Budget { id: string; category_id?: string; amount_limit: number | string; period_start?: string | null; }
+
 const txs = ref<Tx[]>([]);
+const accounts = ref<Account[]>([]);
 const budgets = ref<Budget[]>([]);
-const categories = ref<Category[]>([]);
-const chartEl = ref<HTMLElement>();
-let chart: echarts.ECharts | null = null;
+const categoriesMap = ref<Record<string, { name: string; icon?: string }>>({});
+const recur = ref<{ charges: { count: number; monthly_equivalent: number }; subs: { count: number; monthly_equivalent: number } } | null>(null);
 
-const monthPrefix = new Date().toISOString().slice(0, 7); // AAAA-MM
-const monthLabel = new Date().toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+// ---------- dérivés ----------
+const firstName = computed(() => (auth.user?.name ?? 'vous').split(' ')[0]);
+const monthLabel = computed(() => new Date().toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }));
 
-const totalBalance = computed(() => accounts.value.reduce((s, a) => s + Number(a.balance ?? 0), 0));
-const monthTxs = computed(() => txs.value.filter((t) => t.date.startsWith(monthPrefix) && t.status !== 'voided'));
-const income = computed(() => monthTxs.value.filter((t) => ['income', 'refund'].includes(t.type)).reduce((s, t) => s + Math.abs(Number(t.amount)), 0));
-const expense = computed(() => monthTxs.value.filter((t) => t.type === 'expense').reduce((s, t) => s + Math.abs(Number(t.amount)), 0));
+const num = (v: unknown) => Number(v) || 0;
+const txAmount = (t: Tx) => num(t.amount);
+const isIncome = (t: Tx) => ['income', 'refund'].includes(t.type);
 
-const subsSummary = ref<{ active_count: number; monthly_total: number; annualized_total: number } | null>(null);
-
-const kpis = computed(() => [
-    { label: 'Solde total', value: fmtEUR(totalBalance.value), color: totalBalance.value >= 0 ? 'text-slate-900 dark:text-white' : 'text-rose-600' },
-    { label: 'Revenus du mois', value: fmtEUR(income.value), color: 'text-emerald-600' },
-    { label: `Dépenses du mois`, value: fmtEUR(expense.value), color: 'text-rose-600' },
-    { label: "Taux d'épargne", value: income.value > 0 ? Math.round(((income.value - expense.value) / income.value) * 100) + ' %' : '—', color: 'text-indigo-600' },
-    { label: 'Charges fixes / mois', value: fmtEUR(subsSummary.value?.monthly_total ?? 0), color: 'text-fuchsia-600' },
-]);
-
-const recent = computed(() => [...txs.value].sort((a, b) => (b.date < a.date ? -1 : 1)).slice(0, 8));
-
-const categorySpend = computed(() => {
-    const map = new Map<string, number>();
-    for (const t of monthTxs.value.filter((x) => x.type === 'expense')) {
-        const name = categories.value.find((c) => c.id === t.category_id)?.name ?? 'Sans catégorie';
-        map.set(name, (map.get(name) ?? 0) + Math.abs(Number(t.amount)));
+function sumInMonth(monthOffset: number): { income: number; expense: number } {
+    const ref = new Date();
+    ref.setMonth(ref.getMonth() - monthOffset);
+    const ym = `${ref.getFullYear()}-${String(ref.getMonth() + 1).padStart(2, '0')}`;
+    let income = 0, expense = 0;
+    for (const t of txs.value) {
+        if (!t.date || t.date.slice(0, 7) !== ym) continue;
+        if (isIncome(t)) income += txAmount(t); else if (t.type === 'expense') expense += txAmount(t);
     }
-    return [...map.entries()].map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value).slice(0, 8);
+    return { income, expense };
+}
+
+const sparkFor = (kind: 'income' | 'expense' | 'net') => {
+    const out: number[] = [];
+    for (let i = 5; i >= 0; i--) {
+        const s = sumInMonth(i);
+        out.push(kind === 'income' ? s.income : kind === 'expense' ? s.expense : s.income - s.expense);
+    }
+    return out;
+};
+const trendOf = (cur: number, prev: number): number | null => prev > 0 ? ((cur - prev) / prev) * 100 : null;
+
+const kpis = computed(() => {
+    const balance = accounts.value.reduce((s, a) => s + num(a.balance), 0);
+    const cur = sumInMonth(0);
+    const prev = sumInMonth(1);
+    const savings = cur.income - cur.expense;
+
+    return [
+        { label: 'Solde total', value: money(balance), icon: '💳',
+          cardCls: 'border-cyan-400/30 bg-gradient-to-br from-blue-950/70 to-slate-950/60', glow: 'rgba(56,189,248,.5)', iconBg: 'linear-gradient(135deg,#0ea5e9,#2563eb)',
+          trend: null as number | null, spark: [], sparkMax: 1, sparkColor: '#38bdf8' },
+        { label: 'Revenus du mois', value: money(cur.income), icon: '⬇️',
+          cardCls: 'border-emerald-400/30 bg-gradient-to-br from-emerald-950/60 to-slate-950/60', glow: 'rgba(52,211,153,.5)', iconBg: 'linear-gradient(135deg,#10b981,#059669)',
+          trend: trendOf(cur.income, prev.income), spark: sparkFor('income'), sparkMax: Math.max(...sparkFor('income'), 1), sparkColor: '#34d399' },
+        { label: 'Dépenses du mois', value: money(cur.expense), icon: '⬆️',
+          cardCls: 'border-rose-400/30 bg-gradient-to-br from-rose-950/60 to-slate-950/60', glow: 'rgba(251,113,133,.5)', iconBg: 'linear-gradient(135deg,#f43f5e,#e11d48)',
+          trend: trendOf(cur.expense, prev.expense), spark: sparkFor('expense'), sparkMax: Math.max(...sparkFor('expense'), 1), sparkColor: '#fb7185' },
+        { label: 'Épargne du mois', value: money(savings), icon: '🐖',
+          cardCls: 'border-violet-400/30 bg-gradient-to-br from-violet-950/60 to-slate-950/60', glow: 'rgba(167,139,250,.5)', iconBg: 'linear-gradient(135deg,#8b5cf6,#6d28d9)',
+          trend: trendOf(savings, prev.income - prev.expense), spark: sparkFor('net'), sparkMax: Math.max(...sparkFor('net').map(Math.abs), 1), sparkColor: '#a78bfa' },
+    ];
 });
 
-const typeName = (t: string) => ({ income: 'Revenu', expense: 'Dépense', transfer: 'Virement', refund: 'Remboursement' }[t] ?? t);
-const labelOf = (t: string) => typeName(t);
-const categoryName = (id?: string | null) => categories.value.find((c) => c.id === id)?.name ?? 'Budget global';
-const percentClass = (p: number) => p >= 100 ? 'text-rose-600' : p >= 80 ? 'text-amber-500' : 'text-emerald-600';
-const barClass = (p: number) => p >= 100 ? 'bg-rose-500' : p >= 80 ? 'bg-amber-400' : 'bg-indigo-500';
+// ---------- budgets dérivés ----------
+const budgetRows = computed(() => {
+    const ym = new Date().toISOString().slice(0, 7);
+    return budgets.value.map((b) => {
+        const cat = b.category_id ? categoriesMap.value[b.category_id] : undefined;
+        const spent = txs.value
+            .filter((t) => t.type === 'expense' && t.category_id === b.category_id && (t.date ?? '').slice(0, 7) === ym)
+            .reduce((s, t) => s + txAmount(t), 0);
+        const limit = num(b.amount_limit);
+        const pct = limit > 0 ? (spent / limit) * 100 : 0;
+        const barColor = pct >= 90 ? 'linear-gradient(90deg,#fb7185,#e11d48)' : pct >= 70 ? 'linear-gradient(90deg,#fbbf24,#f59e0b)' : 'linear-gradient(90deg,#34d399,#10b981)';
+        const textColor = pct >= 90 ? '#fda4af' : pct >= 70 ? '#fcd34d' : '#6ee7b7';
+        return { id: b.id, name: cat?.name ?? 'Budget', icon: cat?.icon ?? '📦', spent, limit, pct, barColor, textColor };
+    }).slice(0, 5);
+});
 
-async function loadAll() {
-    error.value = '';
+// ---------- transactions récentes ----------
+const catIcon = (id?: string | null) => categoriesMap.value[id ?? '']?.icon ?? '💠';
+const recentTx = computed(() => txs.value
+    .slice().sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''))
+    .slice(0, 5)
+    .map((t) => ({
+        id: t.id,
+        icon: catIcon(t.category_id),
+        description: t.description,
+        meta: `${t.type === 'income' ? 'Revenu' : t.type === 'transfer' ? 'Virement' : 'Dépense'} · ${t.date ?? '—'} · ${categoriesMap.value[t.category_id ?? '']?.name ?? 'Non catégorisé'}`,
+        amount: isIncome(t) ? Math.abs(txAmount(t)) : -Math.abs(txAmount(t)),
+    })));
+
+// ---------- assistant IA (liens réels) ----------
+const aiQuick = [
+    { label: 'Analyser mes dépenses' },
+    { label: 'Optimiser mon budget' },
+    { label: 'Simuler un projet' },
+];
+
+// ---------- graphique ECharts ----------
+const chartEl = ref<HTMLElement | null>(null);
+let chart: import('echarts').ECharts | null = null;
+const evolution = computed(() => {
+    const now = new Date();
+    const from = period.value === '7j' ? new Date(now.getTime() - 6 * 86400000)
+        : period.value === '30j' ? new Date(now.getTime() - 29 * 86400000)
+        : period.value === '3m' ? new Date(now.getFullYear(), now.getMonth() - 2, 1)
+        : period.value === '1a' ? new Date(now.getFullYear() - 1, now.getMonth(), 1)
+        : null;
+    const rows = txs.value.filter((t) => !from || (t.date ?? '') >= from.toISOString().slice(0, 10));
+
+    // Regroupement : quotidien si courte période, mensuel sinon.
+    const buckets = new Map<string, { income: number; expense: number }>();
+    for (const t of rows) {
+        if (!t.date) continue;
+        const key = period.value === '7j' || period.value === '30j' ? t.date : t.date.slice(0, 7);
+        const b = buckets.get(key) ?? { income: 0, expense: 0 };
+        if (isIncome(t)) b.income += txAmount(t); else if (t.type === 'expense') b.expense += txAmount(t);
+        buckets.set(key, b);
+    }
+    const sorted = [...buckets.keys()].sort();
+    return {
+        labels: sorted.map((k) => k.length === 7 ? k : new Date(k + '-15').toLocaleDateString('fr-FR', { month: 'short', year: period.value === 'tout' || period.value === '1a' ? 'numeric' : undefined })),
+        income: sorted.map((k) => Math.round(buckets.get(k)!.income)),
+        expense: sorted.map((k) => Math.round(buckets.get(k)!.expense)),
+    };
+});
+
+async function renderChart() {
+    if (!chartEl.value || evolution.value.labels.length === 0) { chart?.dispose(); chart = null; return; }
+    const echarts = await import('echarts');
+    if (!chart) { chart = echarts.init(chartEl.value); }
+    chart.setOption({
+        tooltip: { trigger: 'axis', backgroundColor: 'rgba(15,23,42,.9)', borderColor: 'rgba(148,163,184,.25)', textStyle: { color: '#e2e8f0' } },
+        legend: { data: ['Revenus', 'Dépenses'], top: 0, right: 0, textStyle: { color: '#94a3b8', fontSize: 11 } },
+        grid: { left: 44, right: 12, top: 28, bottom: 24 },
+        xAxis: { type: 'category', data: evolution.value.labels, axisLine: { lineStyle: { color: 'rgba(148,163,184,.25)' } }, axisLabel: { color: '#64748b', fontSize: 10 } },
+        yAxis: { type: 'value', splitLine: { lineStyle: { color: 'rgba(148,163,184,.12)' } }, axisLabel: { color: '#64748b', fontSize: 10, formatter: (v: number) => v >= 1000 ? (v / 1000).toFixed(1) + 'k €' : v + ' €' } },
+        series: [
+            { name: 'Revenus', type: 'line', smooth: true, symbol: 'circle', symbolSize: 5,
+              data: evolution.value.income,
+              lineStyle: { width: 2.5, color: '#34d399' }, itemStyle: { color: '#34d399' },
+              areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: 'rgba(52,211,153,.35)' }, { offset: 1, color: 'rgba(52,211,153,0)' }]) } },
+            { name: 'Dépenses', type: 'line', smooth: true, symbol: 'circle', symbolSize: 5,
+              data: evolution.value.expense,
+              lineStyle: { width: 2.5, color: '#60a5fa' }, itemStyle: { color: '#60a5fa' },
+              areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: 'rgba(96,165,250,.30)' }, { offset: 1, color: 'rgba(96,165,250,0)' }]) } },
+        ],
+    });
+}
+function onResize() { chart?.resize(); }
+
+// ---------- répartition charges ----------
+const chargesRow = computed(() => recur.value?.charges ?? { count: 0, monthly_equivalent: 0 });
+const subsRow = computed(() => recur.value?.subs ?? { count: 0, monthly_equivalent: 0 });
+const recurTotal = computed(() => round2(chargesRow.value.monthly_equivalent + subsRow.value.monthly_equivalent));
+const recurPctA = computed(() => {
+    const r = recur.value;
+    if (!r || recurTotal.value <= 0) return 0;
+    const total = r.charges.monthly_equivalent + r.subs.monthly_equivalent;
+    return total > 0 ? (r.charges.monthly_equivalent / total) * 360 : 0;
+});
+const round2 = (v: number) => Math.round(v * 100) / 100;
+
+// ---------- chargement ----------
+async function load() {
+    loading.value = true; loadError.value = '';
     try {
-        const [accRaw, txRaw, budRaw, catRaw, subRaw] = await Promise.all([
+        const hh = auth.household?.id ?? '';
+        const [acc, tx, bud, cat, an] = await Promise.all([
             api<unknown>('/accounts'),
-            api<unknown>(`/transactions?per_page=200&household_id=${auth.householdId ?? ''}`),
+            api<unknown>(`/transactions?per_page=200&household_id=${encodeURIComponent(hh)}`),
             api<unknown>('/budgets'),
             api<unknown>('/categories'),
-            // Fetch additive : en cas d'échec, la valeur null n'affecte pas le reste du tableau de bord.
-            api<{ active_count: number; monthly_total: number; annualized_total: number } | null>('/subscriptions/summary').catch(() => null),
+            api<unknown>('/subscriptions/analytics').catch(() => null),
         ]);
-        accounts.value = asList<Account>(accRaw);
-        txs.value = asList<Tx>((txRaw as any)?.data ?? txRaw);
-        budgets.value = asList<Budget>(budRaw);
-        categories.value = asList<Category>(catRaw);
-        subsSummary.value = subRaw;
-        renderChart();
+        accounts.value = asList<Account>(acc);
+        const parsed = tx as { data?: Tx[] } | Tx[];
+        txs.value = Array.isArray(parsed) ? parsed : (parsed.data ?? []);
+        budgets.value = asList<Budget>(bud);
+        const catList = asList<{ id: string; name: string; icon?: string }>(cat);
+        categoriesMap.value = Object.fromEntries(catList.map((c) => [c.id, c]));
+        if (an && typeof an === 'object' && 'by_kind' in (an as object)) {
+            const k = (an as { by_kind: Record<string, { count?: number; monthly_equivalent?: number }> }).by_kind;
+            recur.value = {
+                charges: { count: k.charge?.count ?? 0, monthly_equivalent: k.charge?.monthly_equivalent ?? 0 },
+                subs: { count: k.subscription?.count ?? 0, monthly_equivalent: k.subscription?.monthly_equivalent ?? 0 },
+            };
+        }
     } catch (e) {
-        error.value = e instanceof Error ? e.message : 'Impossible de charger les données.';
+        loadError.value = e instanceof Error ? e.message : 'Chargement impossible.';
+    } finally {
+        loading.value = false;
+        await renderChart();
     }
 }
 
-function renderChart() {
-    if (!chartEl.value || !categorySpend.value.length) return;
-    chart?.dispose();
-    chart = echarts.init(chartEl.value);
-    chart.setOption({
-        tooltip: { trigger: 'item' },
-        legend: { bottom: 0, textStyle: { fontSize: 11 } },
-        series: [{
-            type: 'pie', radius: ['45%', '70%'], center: ['50%', '45%'],
-            label: { formatter: '{b}\n{d}%', fontSize: 11 },
-            data: categorySpend.value.map((c) => ({ name: c.name, value: Math.round(c.value * 100) / 100 })),
-            color: ['#6366f1', '#10b981', '#f59e0b', '#ec4899', '#3b82f6', '#ef4444', '#14b8a6', '#8b5cf6'],
-        }],
-    });
-}
-
-onMounted(() => { void loadAll(); });
-onBeforeUnmount(() => chart?.dispose());
+onMounted(async () => {
+    window.addEventListener('resize', onResize);
+    await load();
+});
+onBeforeUnmount(() => { window.removeEventListener('resize', onResize); chart?.dispose(); });
 </script>

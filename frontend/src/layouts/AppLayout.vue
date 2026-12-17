@@ -1,9 +1,9 @@
 <template>
-    <div class="flex h-screen bg-slate-100 dark:bg-slate-950">
-        <!-- ===== SIDEBAR ===== -->
-        <aside class="hidden w-64 shrink-0 flex-col bg-slate-900 text-slate-300 lg:flex">
-            <div class="flex h-16 items-center gap-2 px-5">
-                <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-600 text-lg font-black text-white">N</div>
+    <div class="app-glass-bg relative flex h-screen bg-transparent">
+        <!-- ===== SIDEBAR — panneau de verre givré ===== -->
+        <aside class="relative z-10 hidden w-64 shrink-0 flex-col border-r border-white/10 bg-slate-950/50 text-slate-300 shadow-[8px_0_32px_rgba(2,6,23,.35)] backdrop-blur-2xl lg:flex">
+            <div class="flex h-16 items-center gap-2 border-b border-white/10 px-5">
+                <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-400 to-violet-500 text-lg font-black text-white shadow-[0_0_18px_rgba(56,189,248,.55)]">N</div>
                 <div>
                     <p class="text-sm font-bold leading-tight text-white">NEXUS Finance</p>
                     <p class="text-[11px] text-slate-400">{{ auth.household?.name ?? 'Mon foyer' }}</p>
@@ -61,9 +61,9 @@
         </aside>
 
         <!-- ===== CONTENU ===== -->
-        <div class="flex min-w-0 flex-1 flex-col">
-            <!-- Barre mobile (petits écrans) : menu + titre page -->
-            <header class="flex h-14 items-center gap-3 border-b border-slate-200 bg-white px-4 lg:hidden dark:border-slate-800 dark:bg-slate-900">
+        <div class="relative z-10 flex min-w-0 flex-1 flex-col">
+            <!-- Barre mobile (petits écrans) : menu + titre page — verre givré -->
+            <header class="relative z-10 flex h-14 items-center gap-3 border-b border-white/10 bg-slate-950/45 px-4 backdrop-blur-xl lg:hidden">
                 <ThemeToggle />
                 <button @click="mobileOpen = !mobileOpen" class="rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800" aria-label="Menu">
                     <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24"><path stroke-linecap="round" d="M3.75 6.75h20.5M3.75 12h20.5M3.75 17.25h20.5" /></svg>

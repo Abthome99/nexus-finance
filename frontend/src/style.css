@@ -1,3 +1,112 @@
 @import "tailwindcss";
 @import "./assets/css/nexus-theme.css";
 @custom-variant dark (&:where(.dark, .dark *));
+
+/* ============================================================================
+   NEXUS Finance — Système GLOBAL « Glass » (refonte visuelle niveau application)
+   - Fond animé aurore permanent derrière toute l'app.
+   - Toutes les surfaces existantes (bg-white / bg-slate-*) deviennent des panneaux
+     translucides floutés — sans réécrire chaque vue une par une.
+   - Variantes clair/sombre pilotées par data-theme + .dark (existant).
+   ============================================================================ */
+
+/* --- Fond aurore animé (derrière tout, non cliquable) --- */
+body { position: relative; }
+.app-glass-bg::before,
+.app-glass-bg::after {
+  content: '';
+  position: fixed;
+  inset: -20%;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(38rem 26rem at 82% -8%, rgba(56, 189, 248, .16), transparent 62%),
+    radial-gradient(30rem 22rem at 8% 108%, rgba(167, 139, 250, .14), transparent 60%),
+    radial-gradient(24rem 18rem at 48% 46%, rgba(244, 114, 182, .06), transparent 65%);
+  animation: glass-drift 22s ease-in-out infinite alternate;
+}
+.app-glass-bg::after {
+  background-image:
+    linear-gradient(rgba(148, 163, 184, .045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 163, 184, .045) 1px, transparent 1px);
+  background-size: 46px 46px;
+  mask-image: radial-gradient(circle at 50% 18%, #000 22%, transparent 72%);
+  animation: none;
+}
+@keyframes glass-drift {
+  from { transform: translate3d(0, 0, 0) scale(1); }
+  to   { transform: translate3d(-34px, 26px, 0) scale(1.08); }
+}
+
+/* --- Utilitaires glass réutilisables (vues à venir) --- */
+.glass       { background: rgba(255,255,255,.06); backdrop-filter: blur(18px) saturate(150%); -webkit-backdrop-filter: blur(18px) saturate(150%); border: 1px solid rgba(255,255,255,.10); }
+.glass-strong{ background: rgba(255,255,255,.10); backdrop-filter: blur(26px) saturate(160%); border: 1px solid rgba(255,255,255,.14); }
+.glass-hover { transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease; }
+.glass-hover:hover { transform: translateY(-3px); border-color: rgba(103, 232, 249, .35); box-shadow: 0 18px 46px rgba(2,6,23,.5), 0 0 26px rgba(56,189,248,.12); }
+
+/* ============================================================================
+   GLASSIFICATION GLOBALE des composants existants (sans retouche par vue).
+   Ciblage volontairement large mais pas destructif : conteneurs arrondis,
+   cartes blanches/slates, inputs et modales.
+   ============================================================================ */
+
+/* Thème sombre : surfaces claires deviennent translucides floutées */
+[data-theme='nexus-dark'] .bg-white,
+.dark .bg-white {
+  background: rgba(148, 163, 184, .07) !important;
+  backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  border-color: rgba(148, 163, 184, .16) !important;
+}
+[data-theme='nexus-dark'] .bg-slate-800,
+.dark .bg-slate-800 {
+  background: rgba(30, 41, 59, .55) !important;
+  backdrop-filter: blur(20px) saturate(150%);
+}
+[data-theme='nexus-dark'] .border-slate-200,
+.dark .border-slate-200 { border-color: rgba(148, 163, 184, .18) !important; }
+
+/* Sidebar & header : halo de verre déjà géré via AppLayout (classes dédiées).
+   Inputs & sélecteurs : effet verre léger + focus néon */
+[data-theme='nexus-dark'] input,
+[data-theme='nexus-dark'] select,
+[data-theme='nexus-dark'] textarea {
+  background: rgba(15, 23, 42, .55) !important;
+  backdrop-filter: blur(8px);
+}
+input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, .45), 0 0 18px rgba(56, 189, 248, .18);
+}
+
+/* Scrollbars fines et discrètes (desktop) */
+::-webkit-scrollbar { width: 9px; height: 9px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, rgba(56,189,248,.45), rgba(167,139,250,.45));
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover { background: linear-gradient(180deg, rgba(56,189,248,.7), rgba(167,139,250,.7)); }
+
+/* Sélection de texte assortie à la marque */
+::selection { background: rgba(56, 189, 248, .35); color: inherit; }
+
+/* Thème clair : verre doux sur dégradat pastel — lisible et premium */
+[data-theme='nexus-light'] body {
+  background:
+    radial-gradient(36rem 24rem at 85% -10%, rgba(79, 70, 229, .10), transparent 60%),
+    radial-gradient(28rem 20rem at 5% 105%, rgba(14, 165, 233, .10), transparent 60%),
+    linear-gradient(165deg, #f6f8fd 0%, #eef2f9 55%, #f4f6fb 100%);
+}
+[data-theme='nexus-light'] .app-glass-bg::before,
+[data-theme='nexus-light'] .app-glass-bg::after { opacity: .35; }
+[data-theme='nexus-light'] .glass,
+[data-theme='nexus-light'] .glass-strong { background: rgba(255, 255, 255, .60); border-color: rgba(15, 23, 42, .08); }
+
+/* Respect de l'accessibilité : réduction des animations si demandé */
+@media (prefers-reduced-motion: reduce) {
+  .app-glass-bg::before { animation: none; }
+  *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
+}

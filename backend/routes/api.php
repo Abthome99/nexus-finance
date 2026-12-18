@@ -66,6 +66,18 @@ Route::prefix('v1')->group(function () {
         // Fournisseurs et organismes (module 9).
         Route::apiResource('merchants', App\Http\Controllers\MerchantsController::class);
 
+        // --- Module 10 : PATRIMOINE (actifs, passifs, valorisations datées) ---
+        Route::get('/patrimoine/summary', [App\Http\Controllers\PatrimoineController::class, 'summary']);
+        Route::get('/patrimoine/assets', [App\Http\Controllers\PatrimoineController::class, 'assetsIndex']);
+        Route::get('/patrimoine/liabilities', [App\Http\Controllers\PatrimoineController::class, 'liabilitiesIndex']);
+        Route::post('/patrimoine/assets', [App\Http\Controllers\PatrimoineController::class, 'storeAsset']);
+        Route::put('/patrimoine/assets/{asset}', [App\Http\Controllers\PatrimoineController::class, 'updateAsset']);
+        Route::delete('/patrimoine/assets/{asset}', [App\Http\Controllers\PatrimoineController::class, 'destroyAsset']);
+        Route::post('/patrimoine/liabilities', [App\Http\Controllers\PatrimoineController::class, 'storeLiability']);
+        Route::put('/patrimoine/liabilities/{liability}', [App\Http\Controllers\PatrimoineController::class, 'updateLiability']);
+        Route::delete('/patrimoine/liabilities/{liability}', [App\Http\Controllers\PatrimoineController::class, 'destroyLiability']);
+        Route::post('/patrimoine/assets/{asset}/valuations', [App\Http\Controllers\PatrimoineController::class, 'storeValuation']);
+
         // --- Phase C : alertes récurrentes configurables + génération ---
         Route::get('/recurring/alerts-settings', [App\Http\Controllers\RecurringAlertsController::class, 'settings']);
         Route::put('/recurring/alerts-settings', [App\Http\Controllers\RecurringAlertsController::class, 'updateSettings']);

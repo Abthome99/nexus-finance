@@ -205,7 +205,7 @@ const navItems = [
     { name: 'transactions', title: 'Transactions', icon: 'exchange' },
     { name: 'budgets', title: 'Budgets', icon: 'pie' },
     { name: 'module.soon.epargne', title: 'Épargne', icon: 'savings' },
-    { name: 'module.soon.patrimoine', title: 'Patrimoine', icon: 'building2' },
+    { name: 'patrimoine', title: 'Patrimoine', icon: 'building2' },
     { name: 'module.soon.credits', title: 'Crédits', icon: 'banknotes' },
     { name: 'module.soon.investissements', title: 'Investissements', icon: 'trend' },
     { name: 'module.soon.previsions', title: 'Prévisions', icon: 'crystal' },

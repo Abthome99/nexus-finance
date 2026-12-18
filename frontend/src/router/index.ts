@@ -34,7 +34,7 @@ const routes: RouteRecordRaw[] = [
 
             // Modules en construction — page honnête « bientôt disponible » (aucune fausse fonctionnalité).
             { path: 'epargne', name: 'module.soon.epargne', component: () => import('../views/ModuleSoon.vue'), meta: { title: 'Épargne', icon: 'savings', module: 'Épargne' } },
-            { path: 'patrimoine', name: 'module.soon.patrimoine', component: () => import('../views/ModuleSoon.vue'), meta: { title: 'Patrimoine', icon: 'building2', module: 'Patrimoine' } },
+            { path: 'patrimoine', name: 'patrimoine', component: () => import('../views/PatrimoineView.vue'), meta: { title: 'Patrimoine', icon: 'building2' } },
             { path: 'credits', name: 'module.soon.credits', component: () => import('../views/ModuleSoon.vue'), meta: { title: 'Crédits', icon: 'banknotes', module: 'Crédits & emprunts' } },
             { path: 'investissements', name: 'module.soon.investissements', component: () => import('../views/ModuleSoon.vue'), meta: { title: 'Investissements', icon: 'trend', module: 'Investissements' } },
             { path: 'previsions', name: 'module.soon.previsions', component: () => import('../views/ModuleSoon.vue'), meta: { title: 'Prévisions', icon: 'crystal', module: 'Prévisions financières' } },

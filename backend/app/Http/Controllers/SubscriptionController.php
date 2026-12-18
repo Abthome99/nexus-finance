@@ -23,13 +23,19 @@ class SubscriptionController extends Controller
     /** Statuts acceptés par l'API (contrainte SQL alignée — migration 0016). */
     private const ALL_STATUSES = ['active', 'trial', 'paused', 'suspended', 'cancelled', 'terminated', 'expired', 'archived'];
 
-    /** Champs partagés de validation create/update (spec « Gestion des charges fixes »). */
+    /**
+     * Champs partagés de validation create/update (spec « Gestion des charges fixes »).
+     * Règles sous forme de tokens séparés (robuste toutes versions Laravel :
+     * pas de concaténation de chaînes contenant '|').
+     */
     private function chargeRules(bool $create): array
     {
+        $base = $create ? ['required'] : ['sometimes', 'required'];
+
         return [
-            'name' => ($create ? 'required' : 'sometimes|required') . '|string|max:120',
-            'frequency' => [$create ? 'required' : 'sometimes|required', 'in:' . implode(',', self::FREQUENCIES)],
-            'amount' => ($create ? 'required' : 'sometimes|required') . '|numeric|min:0.01|max:99999999',
+            'name' => [...$base, 'string', 'max:120'],
+            'frequency' => [...$base, 'in:' . implode(',', self::FREQUENCIES)],
+            'amount' => [...$base, 'numeric', 'min:0.01', 'max:99999999'],
             'currency' => ['nullable', 'string', 'size:3'],
             'first_charge' => 'nullable|date',
             'start_date' => 'nullable|date',

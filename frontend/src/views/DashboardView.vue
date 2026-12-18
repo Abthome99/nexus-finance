@@ -367,34 +367,49 @@ const round2 = (v: number) => Math.round(v * 100) / 100;
 // ---------- chargement ----------
 async function load() {
     loading.value = true; loadError.value = '';
-    try {
-        const hh = auth.household?.id ?? '';
-        const [acc, tx, bud, cat, an] = await Promise.all([
-            api<unknown>('/accounts'),
-            api<unknown>(`/transactions?per_page=200&household_id=${encodeURIComponent(hh)}`),
-            api<unknown>('/budgets'),
-            api<unknown>('/categories'),
-            api<unknown>('/subscriptions/analytics').catch(() => null),
-        ]);
-        accounts.value = asList<Account>(acc);
-        const parsed = tx as { data?: Tx[] } | Tx[];
-        txs.value = Array.isArray(parsed) ? parsed : (parsed.data ?? []);
-        budgets.value = asList<Budget>(bud);
-        const catList = asList<{ id: string; name: string; icon?: string }>(cat);
-        categoriesMap.value = Object.fromEntries(catList.map((c) => [c.id, c]));
-        if (an && typeof an === 'object' && 'by_kind' in (an as object)) {
-            const k = (an as { by_kind: Record<string, { count?: number; monthly_equivalent?: number }> }).by_kind;
-            recur.value = {
-                charges: { count: k.charge?.count ?? 0, monthly_equivalent: k.charge?.monthly_equivalent ?? 0 },
-                subs: { count: k.subscription?.count ?? 0, monthly_equivalent: k.subscription?.monthly_equivalent ?? 0 },
-            };
-        }
-    } catch (e) {
-        loadError.value = e instanceof Error ? e.message : 'Chargement impossible.';
-    } finally {
-        loading.value = false;
-        await renderChart();
+
+    // Foyer résolu via le getter du store (qui retombe sur localStorage après login/refresh) ;
+    // paramètre omis s'il est indisponible : l'en-tête X-Household-Id prend alors le relais.
+    const hh = auth.householdId ?? '';
+    const txQuery = hh
+        ? `/transactions?per_page=200&household_id=${encodeURIComponent(hh)}`
+        : '/transactions?per_page=200';
+
+    // allSettled : un endpoint défaillant ne doit plus faire tomber toute la page.
+    const [accR, txR, budR, catR, anR] = await Promise.allSettled([
+        api<unknown>('/accounts'),
+        api<unknown>(txQuery),
+        api<unknown>('/budgets'),
+        api<unknown>('/categories'),
+        api<unknown>('/subscriptions/analytics'),
+    ]);
+
+    const val = <T,>(r: PromiseSettledResult<T>, fallback: T): T => r.status === 'fulfilled' ? r.value : fallback;
+
+    accounts.value = asList<Account>(val(accR, []));
+    const parsed = val(txR, []) as { data?: Tx[] } | Tx[];
+    txs.value = Array.isArray(parsed) ? parsed : (parsed.data ?? []);
+    budgets.value = asList<Budget>(val(budR, []));
+    const catList = asList<{ id: string; name: string; icon?: string }>(val(catR, []));
+    categoriesMap.value = Object.fromEntries(catList.map((c) => [c.id, c]));
+
+    const an = val(anR, null);
+    if (an && typeof an === 'object' && 'by_kind' in (an as object)) {
+        const k = (an as { by_kind: Record<string, { count?: number; monthly_equivalent?: number }> }).by_kind;
+        recur.value = {
+            charges: { count: k.charge?.count ?? 0, monthly_equivalent: k.charge?.monthly_equivalent ?? 0 },
+            subs: { count: k.subscription?.count ?? 0, monthly_equivalent: k.subscription?.monthly_equivalent ?? 0 },
+        };
     }
+
+    // Erreurs détaillées si plusieurs blocs échouent (aide au diagnostic utilisateur).
+    const failed = [accR, txR, budR].filter((r) => r.status === 'rejected').length;
+    if (failed > 0) {
+        loadError.value = `${failed} source(s) de données indisponibles — réessayez ou reconnectez-vous.`;
+    }
+
+    loading.value = false;
+    await renderChart();
 }
 
 onMounted(async () => {

@@ -223,8 +223,9 @@ function sumInMonth(monthOffset: number): { income: number; expense: number } {
     ref.setMonth(ref.getMonth() - monthOffset);
     const ym = `${ref.getFullYear()}-${String(ref.getMonth() + 1).padStart(2, '0')}`;
     let income = 0, expense = 0;
-    for (const t of txs.value) {
-        if (!t.date || t.date.slice(0, 7) !== ym) continue;
+    const rows = Array.isArray(txs.value) ? txs.value : [];
+    for (const t of rows) {
+        if (!t || typeof t.date !== 'string' || t.date.slice(0, 7) !== ym) continue;
         if (isIncome(t)) income += txAmount(t); else if (t.type === 'expense') expense += txAmount(t);
     }
     return { income, expense };
@@ -267,7 +268,7 @@ const budgetRows = computed(() => {
     const ym = new Date().toISOString().slice(0, 7);
     return budgets.value.map((b) => {
         const cat = b.category_id ? categoriesMap.value[b.category_id] : undefined;
-        const spent = txs.value
+        const spent = (Array.isArray(txs.value) ? txs.value : [])
             .filter((t) => t.type === 'expense' && t.category_id === b.category_id && (t.date ?? '').slice(0, 7) === ym)
             .reduce((s, t) => s + txAmount(t), 0);
         const limit = num(b.amount_limit);
@@ -281,8 +282,8 @@ const budgetRows = computed(() => {
 
 // ---------- transactions récentes ----------
 const catIcon = (id?: string | null) => categoriesMap.value[id ?? '']?.icon ?? '💠';
-const recentTx = computed(() => txs.value
-    .slice().sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''))
+const recentTx = computed(() => (Array.isArray(txs.value) ? txs.value : [])
+    .slice().sort((a, b) => ((b as Tx).date ?? '').localeCompare((a as Tx).date ?? ''))
     .slice(0, 5)
     .map((t) => ({
         id: t.id,
@@ -309,7 +310,7 @@ const evolution = computed(() => {
         : period.value === '3m' ? new Date(now.getFullYear(), now.getMonth() - 2, 1)
         : period.value === '1a' ? new Date(now.getFullYear() - 1, now.getMonth(), 1)
         : null;
-    const rows = txs.value.filter((t) => !from || (t.date ?? '') >= from.toISOString().slice(0, 10));
+    const rows = (Array.isArray(txs.value) ? txs.value : []).filter((t) => !from || ((t as Tx).date ?? '') >= from.toISOString().slice(0, 10));
 
     // Regroupement : quotidien si courte période, mensuel sinon.
     const buckets = new Map<string, { income: number; expense: number }>();
@@ -411,6 +412,10 @@ async function load() {
     loading.value = false;
     await renderChart();
 }
+
+// Trace de version dans la console — permet de vérifier que le bon bundle est chargé
+// (diagnostic cache navigateur).
+console.info('%c NEXUS Finance — dashboard build ac4fdf7-glass ', 'background:#0ea5e9;color:#fff;font-weight:bold');
 
 onMounted(async () => {
     window.addEventListener('resize', onResize);

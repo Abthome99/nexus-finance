@@ -126,6 +126,9 @@ sudo -u www-data npm run build
 mkdir -p "$WEB_ROOT"
 cp -r dist/. "$WEB_ROOT/"
 chown -R www-data:www-data "$WEB_ROOT"
+# Filet de sécurité : rendu lisibles par nginx même si chown a échoué.
+chmod 755 "$WEB_ROOT" "$WEB_ROOT/assets" 2>/dev/null || true
+find "$WEB_ROOT" -type f -exec chmod 644 {} + 2>/dev/null || true
 green "    Frontend compilé et déployé."
 
 # --- 9) nginx --------------------------------------------------------------

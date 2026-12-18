@@ -32,6 +32,13 @@ class TransactionController extends Controller
             ->when($request->filled('date_to'), fn ($q) => $q->where('date', '<=', $request->date('date_to')))
             ->when($request->filled('type'), fn ($q) => $q->where('type', $request->string('type')))
             ->when($request->filled('category_id'), fn ($q) => $q->where('category_id', $request->uuid('category_id')))
+        ->when($request->filled('search'), function ($q) use ($request) {
+            $term = trim((string) $request->string('search'));
+            $q->where(function ($sub) use ($term) {
+                $sub->where('description', 'ILIKE', '%' . $term . '%')
+                    ->orWhere('amount', '=', (float) $term);
+            });
+        })
             ->latest('date')->latest('id');
 
         return response()->json([

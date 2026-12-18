@@ -6,9 +6,18 @@
             <!-- Halos décoratifs + silhouette de montagnes CSS/SVG -->
             <span aria-hidden="true" class="pointer-events-none absolute -top-16 right-[16%] h-56 w-56 rounded-full bg-cyan-500/15 blur-[70px]"></span>
             <span aria-hidden="true" class="pointer-events-none absolute -bottom-20 left-[4%] h-52 w-52 rounded-full bg-violet-600/15 blur-[80px]"></span>
-            <svg aria-hidden="true" class="pointer-events-none absolute inset-x-0 bottom-0 h-24 w-full opacity-[.14]" viewBox="0 0 1200 120" preserveAspectRatio="none">
-                <path d="M0 96 L140 52 L260 84 L420 30 L560 78 L700 44 L840 88 L1000 38 L1200 92 L1200 120 L0 120 Z" fill="url(#mtn)"/>
-                <defs><linearGradient id="mtn" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#67e8f9"/><stop offset="100%" stop-color="#a78bfa"/></linearGradient></defs>
+            <!-- Montagnes en couches 100 % SVG local (aucune image externe, esprit « IA locale ») -->
+            <svg aria-hidden="true" class="pointer-events-none absolute inset-x-0 bottom-0 h-28 w-full" viewBox="0 0 1200 140" preserveAspectRatio="none">
+                <defs>
+                    <linearGradient id="mtnA" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#7dd3fc"/><stop offset="100%" stop-color="#818cf8"/></linearGradient>
+                    <linearGradient id="mtnB" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#a78bfa"/></linearGradient>
+                </defs>
+                <path d="M0 112 L170 46 L310 92 L470 26 L640 86 L800 40 L950 98 L1100 52 L1200 108 L1200 140 L0 140 Z" fill="url(#mtnA)" opacity=".30"/>
+                <path d="M0 126 L120 78 L260 108 L430 58 L600 104 L760 66 L920 112 L1080 72 L1200 120 L1200 140 L0 140 Z" fill="url(#mtnB)" opacity=".55"/>
+                <g fill="#e0f2fe" opacity=".9">
+                    <circle cx="180" cy="30" r="1.4"/><circle cx="420" cy="18" r="1.2"/><circle cx="640" cy="42" r="1.5"/>
+                    <circle cx="880" cy="22" r="1.1"/><circle cx="1040" cy="48" r="1.3"/><circle cx="760" cy="12" r="1.0"/>
+                </g>
             </svg>
 
             <div class="relative z-10 flex flex-wrap items-start justify-between gap-4">
@@ -77,12 +86,14 @@
                     <li v-for="b in budgetRows" :key="b.id">
                         <div class="flex items-center justify-between gap-2 text-xs">
                             <span class="truncate font-medium text-slate-200">{{ b.icon }} {{ b.name }}</span>
-                            <span class="shrink-0 text-slate-400">{{ money(b.spent) }} / {{ money(b.limit) }} €</span>
+                            <div class="flex shrink-0 items-center gap-2">
+                                <span class="text-slate-400">{{ money(b.spent) }} / {{ money(b.limit) }} €</span>
+                                <span class="rounded-full px-2 py-0.5 text-[11px] font-bold" :style="{ backgroundColor: b.pillBg, color: b.textColor }">{{ Math.round(b.pct) }} %</span>
+                            </div>
                         </div>
                         <div class="mt-1.5 h-2 overflow-hidden rounded-full bg-white/10">
                             <div class="h-full rounded-full transition-all duration-700" :style="{ width: Math.min(100, b.pct) + '%', background: b.barColor }"></div>
                         </div>
-                        <p class="mt-1 text-right text-[11px] font-bold" :style="{ color: b.textColor }">{{ Math.round(b.pct) }} %</p>
                     </li>
                 </ul>
                 <p v-else class="py-12 text-center text-sm text-slate-500">Aucun budget défini — créez-en dans Budgets.</p>
@@ -91,8 +102,11 @@
             <!-- Assistant IA -->
             <article class="relative overflow-hidden rounded-2xl border border-violet-400/25 bg-gradient-to-b from-violet-950/60 to-slate-950/50 p-5 backdrop-blur-xl">
                 <span aria-hidden="true" class="pointer-events-none absolute -right-10 -top-10 h-28 w-28 rounded-full bg-violet-500/20 blur-3xl"></span>
-                <div class="mb-3 flex items-center justify-between">
-                    <h2 class="flex items-center gap-2 text-sm font-bold text-white">✨ Assistant IA</h2>
+                <div class="mb-4 flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <span class="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-violet-500 to-fuchsia-600 text-lg shadow-[0_0_18px_rgba(139,92,246,.55)]">🤖</span>
+                        <h2 class="text-sm font-bold text-white">Assistant IA</h2>
+                    </div>
                     <span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-bold text-emerald-300">
                         <span class="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"></span> Local · Ollama
                     </span>
@@ -260,7 +274,8 @@ const budgetRows = computed(() => {
         const pct = limit > 0 ? (spent / limit) * 100 : 0;
         const barColor = pct >= 90 ? 'linear-gradient(90deg,#fb7185,#e11d48)' : pct >= 70 ? 'linear-gradient(90deg,#fbbf24,#f59e0b)' : 'linear-gradient(90deg,#34d399,#10b981)';
         const textColor = pct >= 90 ? '#fda4af' : pct >= 70 ? '#fcd34d' : '#6ee7b7';
-        return { id: b.id, name: cat?.name ?? 'Budget', icon: cat?.icon ?? '📦', spent, limit, pct, barColor, textColor };
+        const pillBg = pct >= 90 ? 'rgba(244,63,94,.18)' : pct >= 70 ? 'rgba(251,191,36,.16)' : 'rgba(52,211,153,.16)';
+        return { id: b.id, name: cat?.name ?? 'Budget', icon: cat?.icon ?? '📦', spent, limit, pct, barColor, textColor, pillBg };
     }).slice(0, 5);
 });
 

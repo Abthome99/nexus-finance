@@ -78,6 +78,11 @@ Route::prefix('v1')->group(function () {
         Route::delete('/patrimoine/liabilities/{liability}', [App\Http\Controllers\PatrimoineController::class, 'destroyLiability']);
         Route::post('/patrimoine/assets/{asset}/valuations', [App\Http\Controllers\PatrimoineController::class, 'storeValuation']);
 
+        // --- Module 11 : CRÉDITS ET EMPRUNTS (échéancier calculé + simulations) ---
+        Route::apiResource('loans', App\Http\Controllers\LoansController::class);
+        Route::get('/loans/{loan}/schedule', [App\Http\Controllers\LoansController::class, 'schedule']);
+        Route::post('/loans/{loan}/simulate', [App\Http\Controllers\LoansController::class, 'simulate']);
+
         // --- Phase C : alertes récurrentes configurables + génération ---
         Route::get('/recurring/alerts-settings', [App\Http\Controllers\RecurringAlertsController::class, 'settings']);
         Route::put('/recurring/alerts-settings', [App\Http\Controllers\RecurringAlertsController::class, 'updateSettings']);

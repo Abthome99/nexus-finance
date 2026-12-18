@@ -83,6 +83,15 @@ Route::prefix('v1')->group(function () {
         Route::get('/loans/{loan}/schedule', [App\Http\Controllers\LoansController::class, 'schedule']);
         Route::post('/loans/{loan}/simulate', [App\Http\Controllers\LoansController::class, 'simulate']);
 
+        // --- Module 12 : INVESTISSEMENTS (portefeuille, valorisations tracées, dividendes) ---
+        Route::get('/investments/portfolio', [App\Http\Controllers\InvestmentsController::class, 'portfolio']);
+        Route::get('/investments/positions', [App\Http\Controllers\InvestmentsController::class, 'indexPositions']);
+        Route::post('/investments/positions', [App\Http\Controllers\InvestmentsController::class, 'storePosition']);
+        Route::put('/investments/positions/{position}', [App\Http\Controllers\InvestmentsController::class, 'updatePosition']);
+        Route::delete('/investments/positions/{position}', [App\Http\Controllers\InvestmentsController::class, 'destroyPosition']);
+        Route::post('/investments/positions/{position}/valuation', [App\Http\Controllers\InvestmentsController::class, 'updateValuation']);
+        Route::post('/investments/positions/{position}/dividends', [App\Http\Controllers\InvestmentsController::class, 'storeDividend']);
+
         // --- Phase C : alertes récurrentes configurables + génération ---
         Route::get('/recurring/alerts-settings', [App\Http\Controllers\RecurringAlertsController::class, 'settings']);
         Route::put('/recurring/alerts-settings', [App\Http\Controllers\RecurringAlertsController::class, 'updateSettings']);

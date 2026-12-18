@@ -11,7 +11,7 @@ class Loan extends Model
     protected $fillable = [
         'household_id', 'name', 'lender', 'type', 'principal',
         'interest_rate', 'duration_months', 'start_date',
-        'monthly_payment', 'insurance_monthly', 'status', 'notes',
+        'monthly_payment', 'insurance_monthly', 'status', 'notes', 'subscription_id',
     ];
 
     protected $casts = [
@@ -26,5 +26,11 @@ class Loan extends Model
     public function household(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
         return $this->belongsTo(Household::class);
+    }
+
+    /** Charge récurrente générée depuis ce prêt (null tant que non synchronisée). */
+    public function subscription(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(Subscription::class, 'subscription_id');
     }
 }

@@ -46,7 +46,10 @@
             <input v-model.number="form.duration_months" type="number" step="1" min="1" max="1200" placeholder="Durée (mois)" required class="rounded-lg border border-white/10 bg-slate-900/60 px-3 py-2 text-sm text-white placeholder:text-slate-500">
             <input v-model="form.start_date" type="date" class="rounded-lg border border-white/10 bg-slate-900/60 px-3 py-2 text-sm text-white" title="Date de début (optionnel)">
             <input v-model.number="form.insurance_monthly" type="number" step="0.01" min="0" placeholder="Assurance €/mois" class="rounded-lg border border-white/10 bg-slate-900/60 px-3 py-2 text-sm text-white placeholder:text-slate-500">
-            <button type="submit" class="rounded-lg bg-cyan-600 px-4 py-2 text-sm font-bold text-white transition hover:bg-cyan-500">Enregistrer</button>
+            <div class="flex gap-2 sm:col-span-2 lg:col-span-1">
+                <button type="submit" class="flex-1 rounded-lg bg-cyan-600 px-4 py-2 text-sm font-bold text-white transition hover:bg-cyan-500">{{ editingId ? 'Mettre à jour' : 'Enregistrer' }}</button>
+                <button v-if="editingId" type="button" @click="cancelEdit" class="rounded-lg border border-white/10 px-3 py-2 text-sm font-semibold text-slate-300 transition hover:bg-white/5">✕</button>
+            </div>
         </form>
 
         <!-- Liste des crédits -->
@@ -59,8 +62,12 @@
                     <div class="min-w-0">
                         <p class="truncate text-sm font-bold text-white">{{ l.name }}</p>
                         <p class="text-[11px] text-slate-400">{{ typeLabel(l.type) }}{{ l.lender ? ' · ' + l.lender : '' }}</p>
+                        <p v-if="l.subscription_id" class="mt-0.5 inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-300">🔁 Charge du mois incluse ✓</p>
                     </div>
-                    <button @click.stop="remove(l)" class="shrink-0 rounded-lg border border-rose-400/30 px-2 py-1 text-[11px] font-bold text-rose-300 transition hover:bg-rose-500/15">🗑</button>
+                    <div class="flex shrink-0 gap-1.5">
+                        <button @click.stop="edit(l)" title="Modifier ce crédit" class="rounded-lg border border-cyan-400/30 px-2 py-1 text-[11px] font-bold text-cyan-300 transition hover:bg-cyan-500/15">✎ Modifier</button>
+                        <button @click.stop="remove(l)" title="Supprimer ce crédit" class="rounded-lg border border-rose-400/30 px-2 py-1 text-[11px] font-bold text-rose-300 transition hover:bg-rose-500/15">🗑</button>
+                    </div>
                 </div>
                 <div class="mt-3 flex items-baseline justify-between">
                     <p class="text-lg font-extrabold text-white">{{ money(Number(l.computed_monthly) + Number(l.insurance_monthly ?? 0)) }} €<span class="ml-1 text-[10px] font-semibold text-slate-400">/ mois</span></p>
@@ -144,7 +151,7 @@ const money = (v: number) => fmtEUR(Number.isFinite(v) ? v : 0);
 interface LoanItem {
     id: number; name: string; type: string; lender?: string | null;
     principal: number | string; interest_rate?: number | string | null; duration_months: number;
-    start_date?: string | null; insurance_monthly?: number | string | null;
+    start_date?: string | null; insurance_monthly?: number | string | null; subscription_id?: number | null;
     computed_monthly?: number; interest_total?: number;
 }
 interface ScheduleRow { period: number; date: string; payment: number; interest: number; principal_part: number; balance_end: number }
@@ -159,6 +166,7 @@ const showForm = ref(false);
 const error = ref('');
 
 const form = reactive({ name: '', type: 'pret_immobilier', lender: '', principal: '' as number | string, interest_rate: '' as number | string, duration_months: null as number | null, start_date: '', insurance_monthly: '' as number | string });
+const editingId = ref<number | null>(null);
 const sim = reactive({ extra_monthly: '' as number | string, lump_at_month: null as number | null, lump_amount: '' as number | string });
 const simResult = ref<SimResult | null>(null);
 
@@ -198,10 +206,28 @@ async function load() {
     }
 }
 
+function edit(l: LoanItem) {
+    editingId.value = l.id;
+    form.name = l.name; form.type = l.type; form.lender = l.lender ?? '';
+    form.principal = Number(l.principal); form.interest_rate = l.interest_rate !== null && l.interest_rate !== undefined ? Number(l.interest_rate) : '' as unknown as number | string;
+    form.duration_months = Number(l.duration_months);
+    form.start_date = l.start_date ?? ''; form.insurance_monthly = l.insurance_monthly !== null && l.insurance_monthly !== undefined ? Number(l.insurance_monthly) : '' as unknown as number | string;
+    showForm.value = true;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function cancelEdit() { editingId.value = null; resetForm(); showForm.value = false; }
+
+function resetForm() {
+    form.name = ''; form.type = 'pret_immobilier'; form.lender = '';
+    form.principal = ''; form.interest_rate = ''; form.duration_months = null;
+    form.start_date = ''; form.insurance_monthly = '';
+}
+
 async function createLoan() {
     error.value = '';
     try {
-        await api('/loans', { method: 'POST', body: {
+        const body: Record<string, unknown> = {
             name: form.name, type: form.type,
             lender: form.lender || null,
             principal: Number(form.principal) || 0,
@@ -209,9 +235,14 @@ async function createLoan() {
             duration_months: Number(form.duration_months) || 120,
             start_date: form.start_date || null,
             insurance_monthly: form.insurance_monthly === '' ? 0 : Number(form.insurance_monthly),
-        } });
-        showForm.value = false;
-        form.name = ''; form.principal = ''; form.interest_rate = ''; form.duration_months = null; form.start_date = ''; form.lender = ''; form.insurance_monthly = '';
+        };
+        if (editingId.value !== null) {
+            await api(`/loans/${editingId.value}`, { method: 'PUT', body });
+        } else {
+            await api('/loans', { method: 'POST', body });
+        }
+        editingId.value = null;
+        resetForm(); showForm.value = false;
         await load();
     } catch (e) { error.value = e instanceof Error ? e.message : 'Enregistrement impossible.'; }
 }

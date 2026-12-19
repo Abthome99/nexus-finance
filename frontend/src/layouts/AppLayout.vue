@@ -209,7 +209,7 @@ const navItems = [
     { name: 'credits', title: 'Crédits', icon: 'banknotes' },
     { name: 'investissements', title: 'Investissements', icon: 'trend' },
     { name: 'previsions', title: 'Prévisions', icon: 'crystal' },
-    { name: 'module.soon.rapports', title: 'Rapports', icon: 'doc' },
+    { name: 'reports.summary', title: 'Rapports', icon: 'doc' },
     { name: 'assistant', title: 'Assistant IA', icon: 'chip' },
     { name: 'module.soon.automations', title: 'Automations', icon: 'gears' },
     { name: 'module.soon.famille', title: 'Famille', icon: 'users' },

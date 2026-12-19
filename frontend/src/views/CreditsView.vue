@@ -46,6 +46,7 @@
             <input v-model.number="form.duration_months" type="number" step="1" min="1" max="1200" placeholder="Durée (mois)" required class="rounded-lg border border-white/10 bg-slate-900/60 px-3 py-2 text-sm text-white placeholder:text-slate-500">
             <input v-model="form.start_date" type="date" class="rounded-lg border border-white/10 bg-slate-900/60 px-3 py-2 text-sm text-white" title="Date de début (optionnel)">
             <input v-model.number="form.insurance_monthly" type="number" step="0.01" min="0" placeholder="Assurance €/mois" class="rounded-lg border border-white/10 bg-slate-900/60 px-3 py-2 text-sm text-white placeholder:text-slate-500">
+            <input v-model.number="form.due_day" type="number" step="1" min="1" max="31" placeholder="Jour de prélèvement (1-31)" class="rounded-lg border border-white/10 bg-slate-900/60 px-3 py-2 text-sm text-white placeholder:text-slate-500" title="Jour mensuel de prélèvement — répercuté automatiquement sur la charge fixe">
             <div class="flex gap-2 sm:col-span-2 lg:col-span-1">
                 <button type="submit" class="flex-1 rounded-lg bg-cyan-600 px-4 py-2 text-sm font-bold text-white transition hover:bg-cyan-500">{{ editingId ? 'Mettre à jour' : 'Enregistrer' }}</button>
                 <button v-if="editingId" type="button" @click="cancelEdit" class="rounded-lg border border-white/10 px-3 py-2 text-sm font-semibold text-slate-300 transition hover:bg-white/5">✕</button>
@@ -165,7 +166,7 @@ const detail = computed(() => selected.value);
 const showForm = ref(false);
 const error = ref('');
 
-const form = reactive({ name: '', type: 'pret_immobilier', lender: '', principal: '' as number | string, interest_rate: '' as number | string, duration_months: null as number | null, start_date: '', insurance_monthly: '' as number | string });
+const form = reactive({ name: '', type: 'pret_immobilier', lender: '', principal: '' as number | string, interest_rate: '' as number | string, duration_months: null as number | null, start_date: '', insurance_monthly: '' as number | string, due_day: '' as number | string });
 const editingId = ref<number | null>(null);
 const sim = reactive({ extra_monthly: '' as number | string, lump_at_month: null as number | null, lump_amount: '' as number | string });
 const simResult = ref<SimResult | null>(null);
@@ -211,7 +212,7 @@ function edit(l: LoanItem) {
     form.name = l.name; form.type = l.type; form.lender = l.lender ?? '';
     form.principal = Number(l.principal); form.interest_rate = l.interest_rate !== null && l.interest_rate !== undefined ? Number(l.interest_rate) : '' as unknown as number | string;
     form.duration_months = Number(l.duration_months);
-    form.start_date = l.start_date ?? ''; form.insurance_monthly = l.insurance_monthly !== null && l.insurance_monthly !== undefined ? Number(l.insurance_monthly) : '' as unknown as number | string;
+    form.start_date = l.start_date ?? ''; form.insurance_monthly = l.insurance_monthly !== null && l.insurance_monthly !== undefined ? Number(l.insurance_monthly) : '' as unknown as number | string; form.due_day = (l as any).due_day !== null && (l as any).due_day !== undefined ? Number((l as any).due_day) : '';
     showForm.value = true;
     window.scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -221,7 +222,7 @@ function cancelEdit() { editingId.value = null; resetForm(); showForm.value = fa
 function resetForm() {
     form.name = ''; form.type = 'pret_immobilier'; form.lender = '';
     form.principal = ''; form.interest_rate = ''; form.duration_months = null;
-    form.start_date = ''; form.insurance_monthly = '';
+    form.start_date = ''; form.insurance_monthly = ''; form.due_day = '';
 }
 
 async function createLoan() {
@@ -235,6 +236,7 @@ async function createLoan() {
             duration_months: Number(form.duration_months) || 120,
             start_date: form.start_date || null,
             insurance_monthly: form.insurance_monthly === '' ? 0 : Number(form.insurance_monthly),
+            due_day: form.due_day === '' ? null : Math.min(31, Math.max(1, Number(form.due_day))),
         };
         if (editingId.value !== null) {
             await api(`/loans/${editingId.value}`, { method: 'PUT', body });

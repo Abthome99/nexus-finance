@@ -61,6 +61,48 @@
         </section>
 
         <!-- ═══════ Rangée principale : évolution · budgets · assistant ═══════ -->
+        <!-- ═══════ Carte Reste à vivre (données réelles, mise à jour auto à chaque chargement) ═══════ -->
+        <section class="rounded-3xl border border-white/10 bg-gradient-to-br from-indigo-950/60 via-slate-900/50 to-violet-950/40 p-6 shadow-[0_20px_50px_rgba(2,6,23,.4)] backdrop-blur-xl">
+            <div class="mb-4 flex items-center justify-between gap-3">
+                <h2 class="text-sm font-bold uppercase tracking-wider text-slate-300">Reste à vivre</h2>
+                <p class="text-[11px] text-slate-500">Revenus mensuels − charges fixes (crédits, abonnements et charges incluses)</p>
+            </div>
+
+            <div v-if="restesAVivre.disponible === null" class="rounded-xl border border-white/10 bg-white/[.03] px-5 py-4 text-sm text-slate-400">
+                <template v-if="!restesAVivre.revenus">📈 Aucun revenu enregistré sur les 30 derniers jours — saisissez vos revenus (salaires…) pour voir votre capacité mensuelle réelle.</template>
+                <template v-else>🧾 Aucune charge fixe active détectée — ajoutez des crédits/abonnements ou vérifiez le module Charges récurrentes.</template>
+            </div>
+
+            <div v-else class="grid items-center gap-6 sm:grid-cols-[180px_1fr]">
+                <!-- Donut conic-gradient : charges absorbées vs capacité restante -->
+                <div class="mx-auto h-[170px] w-[170px] rounded-full" :style="{ background: `conic-gradient(#fb7185 0 ${restesAVivre.pctCharges}%, #34d399 ${restesAVivre.pctCharges}% 100%)` }">
+                    <div class="flex h-[126px] w-[126px] flex-col items-center justify-center rounded-full bg-slate-950/90 text-center shadow-inner">
+                        <p class="text-2xl font-extrabold text-white">{{ restesAVivre.pctCharges?.toFixed(1) }} %</p>
+                        <p class="px-4 text-[10px] leading-tight text-slate-500">des revenus absorbés par les charges fixes</p>
+                    </div>
+                </div>
+
+                <div class="space-y-2.5">
+                    <div class="flex items-baseline justify-between rounded-xl bg-white/[.04] px-4 py-2.5">
+                        <span class="text-sm text-slate-400">Revenus mensuels<span v-if="restesAVivre.mode === '30j'" class="ml-1 text-[10px] text-slate-500">(estimation sur 30 j)</span></span>
+                        <strong class="text-sm font-bold text-emerald-300">{{ money(restesAVivre.revenus ?? 0) }} €</strong>
+                    </div>
+                    <div class="flex items-baseline justify-between rounded-xl bg-white/[.04] px-4 py-2.5">
+                        <span class="text-sm text-slate-400">Charges fixes mensuelles</span>
+                        <strong class="text-sm font-bold text-rose-300">{{ money(restesAVivre.charges ?? 0) }} €</strong>
+                    </div>
+                    <div class="flex items-baseline justify-between rounded-xl bg-white/[.04] px-4 py-2.5">
+                        <span class="text-sm text-slate-400">dont mensualités de crédits</span>
+                        <strong class="text-sm font-semibold text-orange-300">{{ money(restesAVivre.creditsMensuels) }} €</strong>
+                    </div>
+                    <div class="flex items-baseline justify-between rounded-xl border px-4 py-3" :class="restesAVivre.disponible >= 0 ? 'border-emerald-500/25 bg-emerald-500/10' : 'border-rose-500/25 bg-rose-500/10'">
+                        <span class="text-sm font-semibold text-slate-200">Reste à vivre disponible</span>
+                        <strong class="text-xl font-extrabold" :class="restesAVivre.disponible >= 0 ? 'text-emerald-300' : 'text-rose-300'">{{ money(restesAVivre.disponible ?? 0) }} €</strong>
+                    </div>
+                </div>
+            </div>
+        </section>
+
         <section class="grid gap-4 xl:grid-cols-[1.9fr_1.15fr_1fr]">
 
             <!-- Évolution financière -->
@@ -241,6 +283,46 @@ const sparkFor = (kind: 'income' | 'expense' | 'net') => {
 };
 const trendOf = (cur: number, prev: number): number | null => prev > 0 ? ((cur - prev) / prev) * 100 : null;
 
+// ---------- Reste à vivre : calcul 100% données réelles (jamais de valeur fictive) ----------
+// Revenus = transactions entrées du mois calendaire courant ; sinon moyenne des 30 derniers jours.
+// Charges fixes = total mensuel normalisé des subscriptions actives (inclut automatiquement
+// les mensualités de crédits synchronisées, sans double comptabilisation).
+const creditsActifs = ref<Array<{ status?: string; monthly_with_insurance?: number | string }>>([]);
+const chargesMensuelles = ref<number | null>(null);
+
+const restesAVivre = computed(() => {
+    const creditsMensuels = creditsActifs.value
+        .filter((c) => c.status === 'active')
+        .reduce((s, c) => s + Math.abs(Number(c.monthly_with_insurance ?? 0)), 0);
+
+    const today = new Date();
+    const firstOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+    const estIncome = (t: Tx) => t.type === 'income' || t.type === 'refund';
+
+    let revenusMois = txs.value
+        .filter((t) => estIncome(t) && new Date(t.date) >= firstOfMonth && new Date(t.date) <= today)
+        .reduce((s, t) => s + Math.abs(Number(t.amount)), 0);
+    let mode: 'mois' | '30j' | null = revenusMois > 0 ? 'mois' : null;
+
+    if (mode === null) {
+        const cutoff = new Date(Date.now() - 30 * 86400000);
+        const r30 = txs.value.filter((t) => estIncome(t) && new Date(t.date) >= cutoff)
+            .reduce((s, t) => s + Math.abs(Number(t.amount)), 0);
+        if (r30 > 0) { revenusMois = r30; mode = '30j'; }
+    }
+
+    const charges = chargesMensuelles.value ?? null;
+    const pret = revenusMois > 0 && charges !== null && charges > 0;
+    return {
+        creditsMensuels: Math.round(creditsMensuels * 100) / 100,
+        revenus: revenusMois > 0 ? Math.round(revenusMois * 100) / 100 : null,
+        charges,
+        disponible: pret ? Math.round((revenusMois - charges!) * 100) / 100 : null,
+        pctCharges: pret ? Math.round((charges! / revenusMois) * 1000) / 10 : null,
+        mode,
+    };
+});
+
 const kpis = computed(() => {
     const balance = accounts.value.reduce((s, a) => s + num(a.balance), 0);
     const cur = sumInMonth(0);
@@ -377,17 +459,23 @@ async function load() {
         : '/transactions?per_page=200';
 
     // allSettled : un endpoint défaillant ne doit plus faire tomber toute la page.
-    const [accR, txR, budR, catR, anR] = await Promise.allSettled([
+    const [accR, txR, budR, catR, anR, loansR] = await Promise.allSettled([
         api<unknown>('/accounts'),
         api<unknown>(txQuery),
         api<unknown>('/budgets'),
         api<unknown>('/categories'),
         api<unknown>('/subscriptions/analytics'),
+        api<unknown>('/loans'),
     ]);
 
     const val = <T,>(r: PromiseSettledResult<T>, fallback: T): T => r.status === 'fulfilled' ? r.value : fallback;
 
     accounts.value = asList<Account>(val(accR, []));
+
+    // Reste à vivre : mensualités de crédits + charges fixes normalisées (données réelles).
+    creditsActifs.value = asList<{ status?: string; monthly_with_insurance?: number | string }>(val(loansR, []));
+    const anParsed = val(anR, null) as { monthly_total?: number | string } | null;
+    chargesMensuelles.value = anParsed && anParsed.monthly_total !== undefined ? Number(anParsed.monthly_total) : null;
     const parsed = val(txR, []) as { data?: Tx[] } | Tx[];
     txs.value = Array.isArray(parsed) ? parsed : (parsed.data ?? []);
     budgets.value = asList<Budget>(val(budR, []));

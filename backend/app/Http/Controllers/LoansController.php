@@ -50,7 +50,12 @@ class LoansController extends Controller
     public function index(Request $request)
     {
         $household = $this->resolveHousehold($request);
-        return Loan::where('household_id', $household->id)->orderBy('name')->get();
+        // Chaque prêt est renvoyé avec son bloc calculé complet (mensualité réelle,
+        // capital restant, échéances écoulées/restantes depuis la VRAIE date de souscription).
+        $loans = Loan::where('household_id', $household->id)->orderBy('name')->get();
+        return response()->json(
+            array_map(fn (Loan $l) => array_merge($l->toArray(), $this->computedBlock($l)), $loans->all())
+        );
     }
 
     public function store(Request $request)
@@ -155,17 +160,51 @@ class LoansController extends Controller
     /** Bloc calculé commun (montants dérivés, jamais inventés). */
     private function computedBlock(Loan $loan): array
     {
-        $monthly = $this->amort->monthlyPayment((float) $loan->principal, (float) ($loan->interest_rate ?? 0), (int) $loan->duration_months);
-        $totalWithInsurance = round($monthly + (float) ($loan->insurance_monthly ?? 0), 2);
-        $std = $this->amort->schedule((float) $loan->principal, (float) ($loan->interest_rate ?? 0), (int) $loan->duration_months);
-        $interestTotal = $std !== [] ? (float) end($std)['cumulative_interest'] : 0.0;
+        $principal = (float) $loan->principal;
+        $ratePct = (float) ($loan->interest_rate ?? 0);
+        $months = max(1, (int) $loan->duration_months);
+        $startDate = $loan->start_date?->format('Y-m-d');
+
+        $monthlyComputed = $this->amort->monthlyPayment($principal, $ratePct, $months);
+        // Montant contractuel prioritaire s'il est renseigné, sinon mensualité d'annuité.
+        $effectiveMonthly = ($loan->monthly_payment !== null && (float) $loan->monthly_payment > 0)
+            ? (float) $loan->monthly_payment
+            : $monthlyComputed;
+
+        // Échéancier daté depuis la VRAIE date de souscription (crédits anciens gérés).
+        $rows = $startDate !== null
+            ? $this->amort->schedule($principal, $ratePct, $months, $startDate)
+            : [];
+
+        $today = now()->format('Y-m-d');
+        $paymentsMade = 0;
+        $capitalRemaining = $principal;
+        foreach ($rows as $row) {
+            if ($row['date'] !== '' && $row['date'] <= $today) {
+                $paymentsMade++;
+                $capitalRemaining = (float) $row['balance_end'];
+            }
+        }
+
+        // Prochaine échéance : première date future de l'échéancier daté.
+        $nextDue = null;
+        foreach ($rows as $row) {
+            if ($row['date'] !== '' && $row['date'] > $today) { $nextDue = $row['date']; break; }
+        }
+
+        $interestTotal = $rows !== [] ? (float) end($rows)['cumulative_interest'] : 0.0;
 
         return [
-            'computed_monthly' => $monthly,
-            'monthly_with_insurance' => $totalWithInsurance,
+            'computed_monthly' => $monthlyComputed,
+            'effective_monthly' => round($effectiveMonthly, 2),
+            'monthly_with_insurance' => round($effectiveMonthly + (float) ($loan->insurance_monthly ?? 0), 2),
             'insurance_monthly' => (float) ($loan->insurance_monthly ?? 0),
             'interest_total' => round($interestTotal, 2),
-            'total_cost' => round((float) $loan->principal + $interestTotal, 2),
+            'total_cost' => round($principal + $interestTotal, 2),
+            'payments_made' => $paymentsMade,
+            'capital_remaining' => round(max(0, $capitalRemaining), 2),
+            'months_remaining' => max(0, $months - $paymentsMade),
+            'next_due_date' => $nextDue,
         ];
     }
 }

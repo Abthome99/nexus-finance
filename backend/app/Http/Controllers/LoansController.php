@@ -6,13 +6,16 @@ use App\Models\Household;
 use App\Models\Loan;
 use App\Models\Subscription;
 use App\Services\AmortizationService;
+use App\Services\LoanChargeSyncService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 class LoansController extends Controller
 {
-    public function __construct(private AmortizationService $amort)
-    {
+    public function __construct(
+        private AmortizationService $amort,
+        private LoanChargeSyncService $chargeSync,
+    ) {
     }
 
     private function resolveHousehold(Request $request): Household
@@ -38,6 +41,7 @@ class LoansController extends Controller
             'start_date' => ['nullable', 'date'],
             'monthly_payment' => ['nullable', 'numeric', 'min:0'],
             'insurance_monthly' => ['nullable', 'numeric', 'min:0', 'max:9999'],
+            'due_day' => ['nullable', 'integer', 'between:1,31'],
             'status' => ['nullable', 'in:active,closed'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ];
@@ -100,56 +104,10 @@ class LoansController extends Controller
      * - actif   → crée ou met à jour une « Charge fixe » mensuelle (montant = mensualité + assurance)
      * - clos/prépayé → archive la charge liée (disparaît des totaux actifs, historique conservé)
      */
+    /** Délègue au service dédié — source unique de vérité pour crédit → charge fixe. */
     private function syncSubscription(Loan $loan): void
     {
-        $monthly = $loan->monthly_payment !== null
-            ? (float) $loan->monthly_payment
-            : $this->amort->monthlyPayment((float) $loan->principal, (float) ($loan->interest_rate ?? 0), (int) $loan->duration_months);
-        $amount = round($monthly + (float) ($loan->insurance_monthly ?? 0), 2);
-
-        if ($loan->status !== 'active') {
-            if ($loan->subscription_id) {
-                Subscription::where('id', $loan->subscription_id)
-                    ->where('household_id', $loan->household_id)
-                    ->update(['status' => Subscription::STATUS_ARCHIVED]);
-            }
-            return;
-        }
-
-        if ($loan->subscription_id) {
-            Subscription::where('id', $loan->subscription_id)
-                ->where('household_id', $loan->household_id)
-                ->update([
-                    'name' => 'Crédit — ' . $loan->name,
-                    'amount' => $amount,
-                    'status' => Subscription::STATUS_ACTIVE,
-                ]);
-            return;
-        }
-
-        // Prochaine échéance : start_date sinon aujourd'hui, puis on avance d'un mois
-        // jusqu'à tomber sur une date future (règle simple et prévisible).
-        $due = new \DateTimeImmutable($loan->start_date?->format('Y-m-d') ?? 'today');
-        $guard = 0;
-        while ($due < new \DateTimeImmutable('today') && $guard < 372) {
-            $due = $due->modify('+1 month');
-            $guard++;
-        }
-
-        $subscription = Subscription::create([
-            'household_id' => $loan->household_id,
-            'name' => 'Crédit — ' . $loan->name,
-            'kind' => Subscription::KIND_CHARGE,
-            'frequency' => 'monthly',
-            'amount' => $amount,
-            'currency' => 'EUR',
-            'status' => Subscription::STATUS_ACTIVE,
-            'first_charge' => $due->format('Y-m-d'),
-            'next_due_date' => $due->format('Y-m-d'),
-            'notes' => 'Géré automatiquement depuis le module Crédits (prêt #' . $loan->id . ').',
-        ]);
-
-        $loan->update(['subscription_id' => $subscription->id]);
+        $this->chargeSync->sync($loan);
     }
 
     /** Échéancier complet + synthèse (mensualité, intérêts totaux, coût total). */

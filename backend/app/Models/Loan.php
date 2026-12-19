@@ -6,12 +6,16 @@ use Illuminate\Database\Eloquent\Model;
 
 class Loan extends Model
 {
+    /** Un crédit créé sans statut explicite est actif par défaut (génère sa charge fixe). */
+    protected $attributes = [
+        'status' => 'active',
+    ];
     public const TYPES = ['pret_immobilier', 'credit_auto', 'credit_conso', 'autre'];
 
     protected $fillable = [
         'household_id', 'name', 'lender', 'type', 'principal',
         'interest_rate', 'duration_months', 'start_date',
-        'monthly_payment', 'insurance_monthly', 'status', 'notes', 'subscription_id',
+        'monthly_payment', 'insurance_monthly', 'due_day', 'status', 'notes', 'subscription_id',
     ];
 
     protected $casts = [

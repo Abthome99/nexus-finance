@@ -38,7 +38,7 @@ const routes: RouteRecordRaw[] = [
             { path: 'credits', name: 'credits', component: () => import('../views/CreditsView.vue'), meta: { title: 'Crédits & emprunts', icon: 'banknotes' } },
             { path: 'investissements', name: 'investissements', component: () => import('../views/InvestissementsView.vue'), meta: { title: 'Investissements', icon: 'trend' } },
             { path: 'previsions', name: 'previsions', component: () => import('../views/PrevisionsView.vue'), meta: { title: 'Prévisions', icon: 'crystal' } },
-            { path: 'rapports', name: 'module.soon.rapports', component: () => import('../views/ModuleSoon.vue'), meta: { title: 'Rapports', icon: 'doc', module: 'Rapports & statistiques' } },
+            { path: 'rapports', name: 'reports.summary', component: () => import('../views/RapportsView.vue'), meta: { title: 'Rapports', icon: 'doc', module: 'Rapports & statistiques' } },
             { path: 'automations', name: 'module.soon.automations', component: () => import('../views/ModuleSoon.vue'), meta: { title: 'Automations', icon: 'gears', module: 'Automatisations' } },
             { path: 'famille', name: 'module.soon.famille', component: () => import('../views/ModuleSoon.vue'), meta: { title: 'Famille', icon: 'users', module: 'Famille & partage' } },
         ],

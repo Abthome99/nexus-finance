@@ -106,6 +106,9 @@ Route::prefix('v1')->group(function () {
         Route::get('/recurring/reports', [App\Http\Controllers\RecurringAnalyticsController::class, 'reports']);
         Route::get('/recurring/export.csv', [App\Http\Controllers\RecurringAnalyticsController::class, 'exportCsv']);
 
+        // --- Module Rapports : agrégats financiers calculés sur les transactions réelles ---
+        Route::get('/reports/summary', [App\Http\Controllers\ReportController::class, 'summary']);
+
         // --- Imports, exports et rapports ---
         Route::post('/imports/transactions', [App\Http\Controllers\ImportController::class, 'store']);
         Route::get('/exports/{format}', [App\Http\Controllers\ExportController::class, 'show'])

@@ -83,6 +83,9 @@ Route::prefix('v1')->group(function () {
         Route::get('/loans/{loan}/schedule', [App\Http\Controllers\LoansController::class, 'schedule']);
         Route::post('/loans/{loan}/simulate', [App\Http\Controllers\LoansController::class, 'simulate']);
 
+        // --- Module 13 : PRÉVISIONS FINANCIÈRES (7/30/60/90 j, scénarios + incertitude) ---
+        Route::get('/forecasts/projections', [App\Http\Controllers\ForecastController::class, 'projections']);
+
         // --- Module 12 : INVESTISSEMENTS (portefeuille, valorisations tracées, dividendes) ---
         Route::get('/investments/portfolio', [App\Http\Controllers\InvestmentsController::class, 'portfolio']);
         Route::get('/investments/positions', [App\Http\Controllers\InvestmentsController::class, 'indexPositions']);

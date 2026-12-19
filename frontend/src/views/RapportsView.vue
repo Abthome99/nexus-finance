@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, onMounted, ref } from 'vue';
+import { computed, nextTick, onMounted, ref } from 'vue';
 import { api, fmtEUR } from '../api/client';
 
 // ---------- Types du contrat API /reports/summary ----------
@@ -25,6 +25,8 @@ const loading = ref(false);
 const error = ref('');
 const data = ref<Summary | null>(null);
 const exportBusy = ref(false);
+const lastSync = ref<Date | null>(null);
+const syncLabel = computed(() => (lastSync.value ? lastSync.value.toLocaleTimeString('fr-FR') : '—'));
 const preset = ref<'mois' | 'trim3' | 'annee' | 'perso'>('mois');
 const customFrom = ref('');
 const customTo = ref('');
@@ -57,6 +59,7 @@ async function charger() {
     try {
         const { from, to } = rangeFor(preset.value);
         data.value = await api<Summary>(`reports/summary?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`);
+        lastSync.value = new Date();
         await nextTick();
         dessinerGraph();
     } catch (e) {
@@ -141,9 +144,18 @@ async function exporterCsv() {
     }
 }
 
+// ---------- Synchronisation automatique : recalcul silencieux toutes les 60 s ----------
+// (le rapport est toujours recalculé depuis PostgreSQL — jamais de données en cache)
+function refreshIfVisible() {
+    if (document.visibilityState === 'visible' && !loading.value) { void charger(); }
+}
+
 onMounted(() => {
     void charger();
     window.addEventListener('resize', () => chart?.resize());
+    window.addEventListener('focus', refreshIfVisible);
+    document.addEventListener('visibilitychange', refreshIfVisible);
+    window.setInterval(refreshIfVisible, 60_000);
 });
 </script>
 
@@ -152,6 +164,10 @@ onMounted(() => {
         <div>
             <h1 class="text-2xl font-bold text-slate-900 dark:text-white">Rapports & statistiques</h1>
             <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Tous les chiffres sont calculés depuis vos transactions réelles — aucune donnée de démonstration.</p>
+            <p class="mt-1 flex items-center gap-2 text-xs" :class="loading ? 'text-amber-500' : 'text-emerald-600 dark:text-emerald-400'">
+                <span v-if="loading">⟳ Synchronisation en cours…</span>
+                <span v-else>● Connecté — maj automatique toutes les 60 s · dernière synchro : {{ syncLabel }}</span>
+            </p>
         </div>
 
         <!-- Barre de contrôles : période + actions -->
@@ -238,6 +254,11 @@ onMounted(() => {
                     </ul>
                 </div>
             </section>
+
+            <p class="text-xs text-slate-400 dark:text-slate-500">
+                ℹ️ Définitions : les Revenus incluent les remboursements ; les virements entre comptes sont neutres (exclus du net).
+                « Sans catégorie » regroupe les opérations qui n'ont pas encore de catégorie — classez vos transactions pour enrichir le rapport.
+            </p>
         </template>
     </div>
 </template>

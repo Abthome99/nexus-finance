@@ -78,6 +78,24 @@ class ReportController extends Controller
         $catExp = $catQuery('expense');
         $catInc = $catQuery('income');
 
+        // Montants sans catégorie : on les inclut explicitement pour que le
+        // classement représente 100 % du total (sinon les rapports paraissent faux).
+        $sansCatExp = DB::table('transactions')
+            ->whereBetween('date', [$from, $to])
+            ->where('household_id', $hid)
+            ->where('type', 'expense')
+            ->whereNull('category_id')
+            ->selectRaw("COUNT(*) AS nb, COALESCE(SUM(amount), 0) AS total")
+            ->first();
+        if ($sansCatExp && (float) $sansCatExp->total > 0) {
+            $catExp->push((object) [
+                'categorie' => 'Sans catégorie',
+                'total' => $sansCatExp->total,
+                'nb' => $sansCatExp->nb,
+            ]);
+            $catExp = $catExp->sortByDesc('total')->values();
+        }
+
         return response()->json([
             'period' => ['from' => $from, 'to' => $to],
             'totals' => [

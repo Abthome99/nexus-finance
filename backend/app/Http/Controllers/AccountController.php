@@ -67,6 +67,9 @@ class AccountController extends Controller
         $data = $request->validate([
             'name' => 'sometimes|required|string|max:100',
             'type' => 'sometimes|in:cash,bank,savings,investment,loan_account',
+            // Le solde affiché = initial + mouvements : modifier le solde initial
+            // ajuste donc le solde courant sans jamais falsifier le grand livre.
+            'initial_balance' => ['sometimes', 'numeric', 'between:-9999999999,9999999999'],
             'is_common' => 'boolean',
         ]);
 
@@ -75,16 +78,33 @@ class AccountController extends Controller
         return response()->json($account);
     }
 
-    /** Suppression uniquement si aucun mouvement lié (intégrité comptable : sinon 409). */
+    /**
+     * Suppression d'un compte même avec des mouvements :
+     * tout se fait dans UNE transaction DB et le frontend exige une confirmation
+     * explicite détaillée (règle n°17 — opération financière sensible).
+     * Nettoyage ordonné : lignes du grand livre rattachées, références dans les
+     * transactions, puis le compte lui-même.
+     */
     public function destroy(Request $request, Account $account)
     {
         abort_unless($account->household_id === Auth::user()->memberships()->where('household_id', $account->household_id)->value('household_id'), 403);
 
-        if (JournalLine::where('account_id', $account->id)->exists()) {
-            return response()->json(['message' => 'Suppression refusée : le compte présente des mouvements comptables.'], 409);
-        }
+        \Illuminate\Support\Facades\DB::transaction(function () use ($account) {
+            // 1. Lignes du grand livre qui référencent ce compte.
+            JournalLine::where('account_id', $account->id)->delete();
+            // 2. Références du compte dans les transactions (mises à NULL, jamais inventées).
+            \Illuminate\Support\Facades\DB::table('transactions')
+                ->where('household_id', $account->household_id)
+                ->whereIn('account_id_from', [$account->id])
+                ->update(['account_id_from' => null]);
+            \Illuminate\Support\Facades\DB::table('transactions')
+                ->where('household_id', $account->household_id)
+                ->whereIn('account_id_to', [$account->id])
+                ->update(['account_id_to' => null]);
+            // 3. Enfin le compte.
+            $account->delete();
+        });
 
-        $account->delete();
         return response()->noContent();
     }
 }

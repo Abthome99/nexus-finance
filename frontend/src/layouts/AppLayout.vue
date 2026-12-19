@@ -1,67 +1,88 @@
 <template>
     <div class="app-glass-bg relative flex h-screen bg-transparent">
-        <!-- ===== SIDEBAR — panneau de verre givré ===== -->
-        <aside class="relative z-10 hidden w-64 shrink-0 flex-col border-r border-white/10 bg-slate-950/50 text-slate-300 shadow-[8px_0_32px_rgba(2,6,23,.35)] backdrop-blur-2xl lg:flex">
-            <div class="flex h-16 items-center gap-2 border-b border-white/10 px-5">
-                <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-400 to-violet-500 text-lg font-black text-white shadow-[0_0_18px_rgba(56,189,248,.55)]">N</div>
-                <div>
-                    <p class="text-sm font-bold leading-tight text-white">NEXUS Finance</p>
-                    <p class="text-[11px] text-slate-400">{{ auth.household?.name ?? 'Mon foyer' }}</p>
-                </div>
+        <!-- ===== SIDEBAR premium — verre bleu nuit, rétractable, sections repliables ===== -->
+        <aside :class="['relative z-10 hidden shrink-0 flex-col border-r border-white/10 bg-gradient-to-b from-[#0b1230]/80 via-slate-950/70 to-[#0e1a3a]/60 text-slate-300 shadow-[8px_0_32px_rgba(2,6,23,.45)] backdrop-blur-2xl transition-all duration-300 lg:flex', collapsed ? 'w-[72px]' : 'w-[260px]']">
+            <div class="flex h-16 items-center gap-2 border-b border-white/10 px-4">
+                <div class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-cyan-400 to-violet-500 text-lg font-black text-white shadow-[0_0_18px_rgba(56,189,248,.55)]">N</div>
+                <template v-if="collapsed">
+                    <button type="button" @click="toggleCollapsed" aria-label="Déployer la barre latérale"
+                        class="rounded-lg p-1.5 text-slate-500 transition hover:bg-white/10 hover:text-cyan-300">
+                        <PanelLeftOpen class="h-4 w-4" />
+                    </button>
+                </template>
+                <template v-else>
+                    <div class="min-w-0">
+                        <p class="text-sm font-bold leading-tight text-white">NEXUS Finance</p>
+                        <p class="truncate text-[11px] text-slate-400">{{ auth.household?.name ?? 'Mon foyer' }}</p>
+                    </div>
+                    <button type="button" @click="toggleCollapsed" aria-label="Réduire la barre latérale"
+                        class="ml-auto rounded-lg p-1.5 text-slate-500 transition hover:bg-white/10 hover:text-cyan-300">
+                        <PanelLeftClose class="h-4 w-4" />
+                    </button>
+                </template>
             </div>
 
-            <nav class="mt-4 flex-1 space-y-1 overflow-y-auto px-3 pb-4">
-                <router-link v-for="item in navItems" :key="item.name" :to="{ name: item.name }"
-                    class="group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors"
-                    :class="isActive(item.name)
-                        ? 'bg-gradient-to-r from-cyan-600/25 to-indigo-600/20 text-cyan-200 ring-1 ring-inset ring-cyan-400/30 shadow-[0_0_18px_rgba(56,189,248,.22)]'
-                        : 'text-slate-400 hover:bg-white/5 hover:text-white'">
-                    <svg class="h-5 w-5 shrink-0" fill="none" :stroke="isActive(item.name) ? 'currentColor' : 'currentColor'" stroke-width="1.6" viewBox="0 0 24 24">
-                        <path v-if="item.icon === 'chart'" stroke-linecap="round" stroke-linejoin="round" d="M3 13.5 9 7.5l4.5 4.5L21 4.5m0 0v6m0-6h-6M3 21h18" />
-                        <path v-else-if="item.icon === 'wallet'" stroke-linecap="round" stroke-linejoin="round" d="M3.75 9V6.75A2.25 2.25 0 0 1 6 4.5h12.75A2.25 2.25 0 0 1 21 6.75v10.5a2.25 2.25 0 0 1-2.25 2.25H6A2.25 2.25 0 0 1 3.75 17.25V9Zm17.25 3h-4.5a1.5 1.5 0 0 0 0 3h4.5" />
-                        <path v-else-if="item.icon === 'exchange'" stroke-linecap="round" stroke-linejoin="round" d="M7.5 21 12 16.5 16.5 21M12 3v13.5m0 0L7.5 12M12 16.5 16.5 12" />
-                        <path v-else-if="item.icon === 'pie'" stroke-linecap="round" stroke-linejoin="round" d="M21.75 12a9.75 9.75 0 1 1-9.75-9.75v9.75h9.75Z" />
-                        <path v-else-if="item.icon === 'tag'" stroke-linecap="round" stroke-linejoin="round" d="m20.25 7.5-6.75 12.75a2.25 2.25 0 0 1-3.9 0L4.85 7.5A2.25 2.25 0 0 1 6.75 4.5h10.5a2.25 2.25 0 0 1 1.95 3Z" />
-                        <path v-else-if="item.icon === 'repeat'" stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h5m11 7v-5h-5m-11-.5A8 8 0 0 1 17.65 6.35M6.35 17.65a8 8 0 0 0 11.3-2.5" />
-                        <path v-else-if="item.icon === 'home'" stroke-linecap="round" stroke-linejoin="round" d="m3 9.75 9-6 9 6V21a.75.75 0 0 1-.75.75H4.75A.75.75 0 0 1 4 21V9.75Zm6 11.25v-6h6v6" />
-                        <path v-else-if="item.icon === 'savings'" stroke-linecap="round" stroke-linejoin="round" d="M19.5 12h.008M3.75 12H4m-.3 3.4-1.2 2.6a.75.75 0 0 0 .68 1.08h2.4c.5 0 .95-.3 1.13-.75l.6-1.58M20.25 12a8.25 8.25 0 1 0-16.5 0c0 2.4 1 4.58 2.62 6.13l.38.37h9.5l.38-.37A8.23 8.23 0 0 0 20.25 12Zm-4.5 0a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0Z" />
-                        <path v-else-if="item.icon === 'building2'" stroke-linecap="round" stroke-linejoin="round" d="M3.75 21h16.5M4.5 21V9l7.5-4.5L19.5 9v12M9 21v-4.5a1.5 1.5 0 0 1 3 0V21m3-9h.008M12 12h.008M9 16.5h.008" />
-                        <path v-else-if="item.icon === 'banknotes'" stroke-linecap="round" stroke-linejoin="round" d="M2.25 8.25h19.5m-19.5 3h19.5m-16.5 3h3m4.5 0h7.5a2.25 2.25 0 0 0 2.25-2.25V6.75A2.25 2.25 0 0 0 18.75 4.5H5.25A2.25 2.25 0 0 0 3 6.75v9.75a2.25 2.25 0 0 0 2.25 2.25h1.5m9.75 0H3a.75.75 0 0 0-.75.75v1.5c0 .414.336.75.75.75h18a.75.75 0 0 0 .75-.75v-1.5a.75.75 0 0 0-.75-.75h-4.5m0 0a2.25 2.25 0 1 1 0-4.5 2.25 2.25 0 0 1 0 4.5Z" />
-                        <path v-else-if="item.icon === 'trend'" stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75v13.5a.75.75 0 0 0 .75.75h15.75m-8.25-4.5L16.5 9.75l3 3L21 6.75M3.75 21h16.5" />
-                        <path v-else-if="item.icon === 'crystal'" stroke-linecap="round" stroke-linejoin="round" d="m12 3 2.4 3.6 4.2 1.2-1.2 4.2 1.2 4.2-4.2 1.2L12 21l-2.4-3.6-4.2-1.2 1.2-4.2-1.2-4.2 4.2-1.2L12 3Zm0 5.25v5.25" />
-                        <path v-else-if="item.icon === 'doc'" stroke-linecap="round" stroke-linejoin="round" d="M19.5 17.25v-2.625c0-.828-.672-1.5-1.5-1.5H4.5m0 0h1.5a.75.75 0 0 0 .75-.75V9h6a.75.75 0 0 1 .75.75v2.375c0 .414.336.75.75.75H18a.75.75 0 0 0 .75-.75V12a3 3 0 0 0-3-3h-.008" />
-                        <path v-else-if="item.icon === 'gears'" stroke-linecap="round" stroke-linejoin="round" d="M9.594 19.5 8.25 21m4.781-3.75L14.25 21m-6-3h.008M4.5 9.75V6.375c0-.414.336-.75.75-.75H7.5a.75.75 0 0 0 .75-.75v-.375c0-.414.336-.75.75-.75h6c.414 0 .75.336.75.75v.375a.75.75 0 0 0 .75.75h2.25c.414 0 .75.336.75.75V9.75m-9 3.75h9M4.5 13.5v6a.75.75 0 0 0 .75.75h13.5a.75.75 0 0 0 .75-.75v-6m-6-3.75a2.25 2.25 0 1 1 0 4.5 2.25 2.25 0 0 1 0-4.5Z" />
-                        <path v-else-if="item.icon === 'users'" stroke-linecap="round" stroke-linejoin="round" d="M15 19.125a6 6 0 1 1 0-12m0 12H4.5A1.5 1.5 0 0 1 3 17.625v-.75a3 3 0 0 1 3-3h3m6-1.5a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0Z" />
-                        <path v-else stroke-linecap="round" stroke-linejoin="round" d="M9.75 4.5h4.5m-6.75 9L4.5 18l2.25-.75m0 0 .75 2.25 2.25-3m0 0 3 .75m-3-.75V9a2.25 2.25 0 0 1 2.25-2.25h4.5A2.25 2.25 0 0 1 18 9v6a2.25 2.25 0 0 1-2.25 2.25H13.5" />
-                    </svg>
-                    {{ item.title }}
-                </router-link>
-
-                <!-- Menu principal : Charges fixes & abonnements (module 9) -->
-                <div class="mt-1">
-                    <button type="button" @click="groupOpen = !groupOpen"
-                        class="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors"
-                        :class="isModule9Active ? 'bg-indigo-600/15 text-indigo-300 ring-1 ring-inset ring-indigo-500/30' : 'text-slate-400 hover:bg-white/5 hover:text-white'">
-                        <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h5m11 7v-5h-5m-11-.5A8 8 0 0 1 17.65 6.35M6.35 17.65a8 8 0 0 0 11.3-2.5" />
-                        </svg>
-                        <span class="flex-1 text-left">Charges fixes &amp; abonnements</span>
-                        <svg class="h-4 w-4 shrink-0 transition-transform" :class="groupOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6" /></svg>
+            <nav class="mt-3 flex-1 space-y-1.5 overflow-y-auto overflow-x-hidden px-2 pb-4">
+                <section v-for="sec in navSections" :key="sec.id" class="pt-1">
+                    <!-- Titres de sections en petites capitales -->
+                    <button v-if="sec.label && !collapsed" type="button" @click="toggleSection(sec.id)"
+                        class="flex w-full items-center gap-1 px-3 pb-1 pt-2 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500 transition hover:text-slate-300">
+                        <span class="truncate">{{ sec.label }}</span>
+                        <ChevronDown class="h-3 w-3 shrink-0 transition-transform duration-300" :class="sectionOpen[sec.id] ? 'rotate-180' : ''" />
                     </button>
-                    <div v-show="groupOpen" class="ml-4 mt-1 space-y-0.5 border-l border-white/10 pl-3">
-                        <router-link v-for="child in module9Children" :key="child.name" :to="{ name: child.name }"
-                            class="block truncate rounded-lg px-2 py-1.5 text-xs font-medium transition-colors"
-                            :class="isActive(child.name) ? 'bg-indigo-600/20 text-indigo-300' : 'text-slate-400 hover:bg-white/5 hover:text-white'">
-                            {{ child.title }}
-                        </router-link>
+
+                    <div v-show="collapsed || !sec.label || sectionOpen[sec.id]" class="mt-0.5 space-y-1">
+                        <template v-for="item in sec.items" :key="item.name">
+                            <!-- Entrée simple -->
+                            <router-link v-if="item.kind !== 'group'" :to="{ name: item.name }"
+                                @mouseenter="showTip($event, item.title)" @mouseleave="hideTip()"
+                                class="group/item relative flex items-center rounded-xl transition-all duration-200"
+                                :class="[collapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-2.5 py-2', isActive(item.name) ? activeCls : idleCls]">
+                                <component :is="item.icon" class="h-5 w-5 shrink-0" />
+                                <span v-if="!collapsed" class="truncate text-sm font-medium">{{ item.title }}</span>
+                            </router-link>
+
+                            <!-- Entrée « Charges récurrentes » avec sous-outils dépliables (module 9 existant) -->
+                            <div v-else class="group/item relative">
+                                <router-link :to="{ name: item.name }"
+                                    @mouseenter="showTip($event, item.title)" @mouseleave="hideTip()"
+                                    class="flex items-center rounded-xl pr-8 transition-all duration-200"
+                                    :class="[collapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-2.5 py-2', isChargesActive ? activeCls : idleCls]">
+                                    <component :is="item.icon" class="h-5 w-5 shrink-0" />
+                                    <span v-if="!collapsed" class="truncate text-sm font-medium">{{ item.title }}</span>
+                                </router-link>
+                                <button v-if="!collapsed" type="button" @click="chargesOpen = !chargesOpen"
+                                    class="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-500 transition hover:bg-white/10 hover:text-cyan-300" aria-label="Déplier les outils de charges">
+                                    <ChevronDown class="h-3.5 w-3.5 transition-transform duration-300" :class="chargesOpen ? 'rotate-180' : ''" />
+                                </button>
+                                <div v-show="!collapsed && chargesOpen" class="ml-[34px] mt-1 space-y-0.5 border-l border-white/10 pl-2">
+                                    <router-link v-for="child in chargeChildItems" :key="child.name" :to="{ name: child.name }"
+                                        class="block truncate rounded-lg px-2 py-1.5 text-xs font-medium transition-colors duration-150"
+                                        :class="isActive(child.name) ? 'bg-cyan-500/15 text-cyan-300' : 'text-slate-400 hover:bg-white/[.06] hover:text-white'">
+                                        {{ child.title }}
+                                    </router-link>
+                                </div>
+                            </div>
+                        </template>
                     </div>
-                </div>
+                </section>
             </nav>
+
+            <!-- Infobulle unique du mode compact (position fixed : échappe à tout contexte d'overflow) -->
+            <transition name="fade">
+                <div v-if="collapsed && tip"
+                    class="pointer-events-none fixed z-[70] -translate-y-1/2 whitespace-nowrap rounded-lg border border-white/15 bg-slate-950/95 px-2.5 py-1 text-xs font-semibold text-white shadow-xl backdrop-blur"
+                    :style="{ top: tip.top + 'px', left: '84px' }">
+                    {{ tip.text }}
+                </div>
+            </transition>
 
             <div class="border-t border-white/10 p-4">
                 <div class="mb-3 flex justify-end"><ThemeToggle /></div>
-                <p class="truncate text-xs font-semibold text-white">{{ auth.user?.name ?? 'Compte' }}</p>
-                <p class="truncate text-[11px] text-slate-500">{{ auth.user?.email ?? '' }}</p>
+                <template v-if="!collapsed">
+                    <p class="truncate text-xs font-semibold text-white">{{ auth.user?.name ?? 'Compte' }}</p>
+                    <p class="truncate text-[11px] text-slate-500">{{ auth.user?.email ?? '' }}</p>
+                </template>
                 <button @click="onLogout" class="mt-2 flex w-full items-center justify-center gap-2 rounded-lg bg-white/5 px-3 py-2 text-xs font-semibold text-slate-300 transition hover:bg-red-500/15 hover:text-red-300">
                     <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6A2.25 2.25 0 0 0 5.25 5.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15m3 0-3 3m3-3-3-3m3 3H9" /></svg>
                     Déconnexion
@@ -162,25 +183,31 @@
                     <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 font-black">N</div>
                     <span class="font-bold">NEXUS Finance</span>
                 </div>
-                <nav class="space-y-1">
-                    <router-link v-for="item in navItems" :key="item.name" :to="{ name: item.name }" @click="mobileOpen = false"
-                        class="block rounded-lg px-3 py-2.5 text-sm hover:bg-white/10"
-                        :class="isActive(item.name) ? 'bg-indigo-600' : ''">{{ item.title }}</router-link>
-                    <div class="mt-2 border-t border-white/10 pt-2">
-                        <button @click="groupOpen = !groupOpen" type="button"
-                            class="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors hover:bg-white/10"
-                            :class="isModule9Active ? 'text-indigo-300' : 'text-white'">
-                            Charges fixes &amp; abonnements
-                            <svg class="ml-auto h-4 w-4 transition-transform" :class="groupOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6" /></svg>
-                        </button>
-                        <div v-show="groupOpen" class="ml-3 mt-1 space-y-0.5 border-l border-white/10 pl-3">
-                            <router-link v-for="child in module9Children" :key="child.name" :to="{ name: child.name }" @click="mobileOpen = false"
-                                class="block truncate rounded-lg px-2 py-1.5 text-xs font-medium transition-colors"
-                                :class="isActive(child.name) ? 'bg-indigo-600/25 text-indigo-300' : 'text-slate-400 hover:bg-white/10 hover:text-white'">
-                                {{ child.title }}
+                <nav class="space-y-1 pb-4">
+                    <section v-for="sec in navSections" :key="'m-' + sec.id">
+                        <p v-if="sec.label" class="px-3 pb-1 pt-3 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">{{ sec.label }}</p>
+                        <template v-for="item in sec.items" :key="'m-' + item.name">
+                            <router-link v-if="item.kind !== 'group'" :to="{ name: item.name }" @click="mobileOpen = false"
+                                class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors duration-150"
+                                :class="isActive(item.name) ? 'bg-gradient-to-r from-blue-600/40 to-cyan-500/25 text-white shadow-[0_0_18px_rgba(56,189,248,.25)]' : 'text-slate-300 hover:bg-white/10 hover:text-white'">
+                                <component :is="item.icon" class="h-5 w-5 shrink-0" />{{ item.title }}
                             </router-link>
-                        </div>
-                    </div>
+                            <div v-else class="space-y-0.5">
+                                <router-link :to="{ name: item.name }" @click="mobileOpen = false"
+                                    class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors duration-150"
+                                    :class="isChargesActive ? 'bg-gradient-to-r from-blue-600/40 to-cyan-500/25 text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white'">
+                                    <component :is="item.icon" class="h-5 w-5 shrink-0" />{{ item.title }}
+                                </router-link>
+                                <div v-show="chargesOpen || isChargesActive" class="ml-4 mt-1 space-y-0.5 border-l border-white/10 pl-3">
+                                    <router-link v-for="child in chargeChildItems" :key="'m-' + child.name" :to="{ name: child.name }" @click="mobileOpen = false"
+                                        class="block truncate rounded-lg px-2 py-1.5 text-xs font-medium transition-colors duration-150"
+                                        :class="isActive(child.name) ? 'bg-cyan-500/15 text-cyan-300' : 'text-slate-400 hover:bg-white/10 hover:text-white'">
+                                        {{ child.title }}
+                                    </router-link>
+                                </div>
+                            </div>
+                        </template>
+                    </section>
                 </nav>
                 <button @click="onLogout" class="mt-6 w-full rounded-lg bg-red-500/20 px-3 py-2 text-sm font-semibold text-red-300">Déconnexion</button>
             </aside>
@@ -189,7 +216,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
 
@@ -197,28 +224,55 @@ const route = useRoute();
 const auth = useAuthStore();
 const mobileOpen = ref(false);
 
-// Ordre identique à la maquette de référence ; les modules non codés
-// pointent vers une page honnête « En construction » (jamais de lien mort).
-const navItems = [
-    { name: 'dashboard', title: 'Accueil', icon: 'home' },
-    { name: 'accounts', title: 'Comptes', icon: 'wallet' },
-    { name: 'transactions', title: 'Transactions', icon: 'exchange' },
-    { name: 'budgets', title: 'Budgets', icon: 'pie' },
-    { name: 'module.soon.epargne', title: 'Épargne', icon: 'savings' },
-    { name: 'patrimoine', title: 'Patrimoine', icon: 'building2' },
-    { name: 'credits', title: 'Crédits', icon: 'banknotes' },
-    { name: 'investissements', title: 'Investissements', icon: 'trend' },
-    { name: 'previsions', title: 'Prévisions', icon: 'crystal' },
-    { name: 'reports.summary', title: 'Rapports', icon: 'doc' },
-    { name: 'assistant', title: 'Assistant IA', icon: 'chip' },
-    { name: 'module.soon.automations', title: 'Automations', icon: 'gears' },
-    { name: 'module.soon.famille', title: 'Famille', icon: 'users' },
-    { name: 'module9.settings', title: 'Paramètres', icon: 'gear' },
+// ---------- Navigation structurée par sections (cahier des charges v2) ----------
+// Toutes les routes existantes sont conservées ; les modules non codés pointent vers la
+// page honnête « En construction » — aucun lien mort, aucune page fictive avec fausses données.
+import type { Component } from 'vue';
+import {
+    ArrowLeftRight, Bot, Building2, Calculator, ChartPie, ChevronDown, FileText,
+    FolderKanban, Home, Landmark, PanelLeftClose, PanelLeftOpen, PiggyBank,
+    Repeat, Settings, Telescope, TrendingUp, Users, Wallet, Zap,
+} from 'lucide-vue-next';
+
+const activeCls = 'bg-gradient-to-r from-blue-600/40 to-cyan-500/25 text-white shadow-[0_0_22px_rgba(56,189,248,.3)] ring-1 ring-inset ring-cyan-400/40';
+const idleCls = 'text-slate-400 hover:bg-white/[.07] hover:text-white';
+
+type NavItem = { name: string; title: string; icon: Component; kind?: 'group' };
+type NavSection = { id: string; label: string | null; items: NavItem[] };
+
+const navSections: NavSection[] = [
+    { id: 'accueil', label: null, items: [{ name: 'dashboard', title: 'Accueil', icon: Home }] },
+    { id: 'gestion', label: 'Gestion financière', items: [
+        { name: 'accounts', title: 'Mes comptes', icon: Wallet },
+        { name: 'transactions', title: 'Transactions', icon: ArrowLeftRight },
+        { name: 'module9.dashboard', title: 'Charges récurrentes', icon: Repeat, kind: 'group' },
+        { name: 'budgets', title: 'Budgets', icon: ChartPie },
+        { name: 'module.soon.epargne', title: 'Épargne', icon: PiggyBank },
+        { name: 'module.soon.projet', title: 'Projet', icon: FolderKanban },
+    ] },
+    { id: 'patrimoine', label: 'Patrimoine & financement', items: [
+        { name: 'patrimoine', title: 'Patrimoine', icon: Building2 },
+        { name: 'credits', title: 'Crédits & emprunts', icon: Landmark },
+        { name: 'investissements', title: 'Investissements', icon: TrendingUp },
+    ] },
+    { id: 'analyse', label: 'Analyse & planification', items: [
+        { name: 'previsions', title: 'Prévisions', icon: Telescope },
+        { name: 'module.soon.simulations', title: 'Simulations', icon: Calculator },
+        { name: 'reports.summary', title: 'Rapports', icon: FileText },
+    ] },
+    { id: 'ia', label: 'Intelligence & automatisation', items: [
+        { name: 'assistant', title: 'Assistant IA', icon: Bot },
+        { name: 'module.soon.automations', title: 'Automatisations', icon: Zap },
+    ] },
+    { id: 'espace', label: 'Espace & configuration', items: [
+        { name: 'module.soon.famille', title: 'Famille', icon: Users },
+        { name: 'module9.settings', title: 'Paramètres', icon: Settings },
+    ] },
 ];
 
-/** Sous-menu du module 9 « Charges fixes & abonnements » (8 entrées). */
-const module9Children = [
-    { name: 'module9.dashboard', title: 'Dashboard Charges' },
+/** Sous-outils du module « Charges récurrentes » (pages module 9 existantes, toutes conservées).
+ * Paramètres est déjà présent dans « Espace & configuration » — évité en double ici. */
+const chargeChildItems = [
     { name: 'module9.overview', title: 'Vue générale' },
     { name: 'module9.charges', title: 'Charges fixes' },
     { name: 'module9.abonnements', title: 'Abonnements' },
@@ -228,16 +282,63 @@ const module9Children = [
     { name: 'module9.history', title: 'Historique des paiements' },
     { name: 'module9.providers', title: 'Fournisseurs et organismes' },
     { name: 'module9.stats', title: 'Statistiques et analyses' },
-    { name: 'module9.settings', title: 'Paramètres et alertes' },
     { name: 'categories', title: 'Catégories' },
 ];
 
-const isActive = (name: string) => route.name === name;
-const isModule9Active = computed(() => module9Children.some((c) => c.name === String(route.name)));
-const groupOpen = ref(isModule9Active.value);
+const chargesRouteNames = ['module9.dashboard', ...chargeChildItems.map((c) => c.name)];
+const isChargesActive = computed(() => chargesRouteNames.includes(String(route.name)));
 
-import ThemeToggle from '../components/ThemeToggle.vue';
-import { api } from '../api/client';
+// ---------- État persistant : rétraction + sections repliables (localStorage) ----------
+function loadFlag(key: string, fallback: boolean): boolean {
+    const v = localStorage.getItem(key);
+    return v === null ? fallback : v === '1';
+}
+
+const collapsed = ref(loadFlag('nexus_sidebar_collapsed', false));
+function toggleCollapsed() {
+    collapsed.value = !collapsed.value;
+    localStorage.setItem('nexus_sidebar_collapsed', collapsed.value ? '1' : '0');
+}
+
+const chargesOpen = ref(loadFlag('nexus_charges_open', false));
+
+const sectionOpen = ref<Record<string, boolean>>(loadSections());
+function loadSections(): Record<string, boolean> {
+    try {
+        const parsed = JSON.parse(localStorage.getItem('nexus_sections_open') ?? 'null');
+        if (parsed && typeof parsed === 'object') { return parsed as Record<string, boolean>; }
+    } catch { /* état par défaut */ }
+    const all: Record<string, boolean> = {};
+    for (const s of navSections) { all[s.id] = true; }
+    return all;
+}
+function toggleSection(id: string) {
+    sectionOpen.value[id] = !sectionOpen.value[id];
+    localStorage.setItem('nexus_sections_open', JSON.stringify(sectionOpen.value));
+}
+
+// Ouvre automatiquement la section contenant la route active (cohérence de l'état actif).
+watch(() => route.name, () => {
+    for (const sec of navSections) {
+        if (sec.items.some((i) => i.name === String(route.name))) { sectionOpen.value[sec.id] = true; break; }
+    }
+    if (isChargesActive.value) { chargesOpen.value = true; }
+}, { immediate: true });
+
+const isActive = (name: string) => route.name === name;
+
+// ---------- Infobulle compacte : élément unique en position fixed ----------
+// L'infobulle par entrée était écrasée par l'overflow du conteneur de scroll ; cet élément
+// global échappe à tout contexte d'overflow et se centre verticalement sur l'entrée survolée.
+const tip = ref<{ text: string; top: number } | null>(null);
+function showTip(event: MouseEvent, text: string) {
+    if (!collapsed.value) { return; }
+    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    tip.value = { text, top: Math.round(rect.top + rect.height / 2 - 14) };
+}
+function hideTip() { tip.value = null; }
+
+import ThemeToggle from '../components/ThemeToggle.vue';import { api } from '../api/client';
 
 // --- Cloche d'alertes récurrentes (données réelles via API) ---
 const notifOpen = ref(false);

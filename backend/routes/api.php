@@ -109,6 +109,12 @@ Route::prefix('v1')->group(function () {
         // --- Module Rapports : agrégats financiers calculés sur les transactions réelles ---
         Route::get('/reports/summary', [App\Http\Controllers\ReportController::class, 'summary']);
 
+        // --- Rapprochement bancaire automatique des mensualités (crédits & charges) ---
+        Route::post('/reconciliation/run', [App\Http\Controllers\ReconciliationController::class, 'run']);
+        Route::get('/reconciliation/pending', [App\Http\Controllers\ReconciliationController::class, 'pending']);
+        Route::post('/reconciliation/logs/{log}/confirm', [App\Http\Controllers\ReconciliationController::class, 'confirm']);
+        Route::post('/reconciliation/logs/{log}/reject', [App\Http\Controllers\ReconciliationController::class, 'reject']);
+
         // --- Imports, exports et rapports ---
         Route::post('/imports/transactions', [App\Http\Controllers\ImportController::class, 'store']);
         Route::get('/exports/{format}', [App\Http\Controllers\ExportController::class, 'show'])

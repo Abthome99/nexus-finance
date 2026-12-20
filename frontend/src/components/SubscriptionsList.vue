@@ -412,6 +412,9 @@ async function onSubmit() {
         name: form.name, amount: form.amount, frequency: form.frequency,
         kind: props.kind ?? form.kind,
         first_charge: form.first_charge || null,
+        // next_due_date pilote le calendrier/dashboard : elle doit toujours suivre la
+        // date saisie, sinon l'édition de date n'a aucun effet visible.
+        next_due_date: form.first_charge || null,
         category_id: form.category_id || null,
         merchant_id: form.merchant_id || null,
         account_id: form.account_id || null,

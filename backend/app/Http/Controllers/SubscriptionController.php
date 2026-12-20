@@ -153,6 +153,14 @@ class SubscriptionController extends Controller
             'status' => $data['status'] ?? Subscription::STATUS_ACTIVE,
         ]);
 
+        // Création avec une date ANTÉRIEURE : générer immédiatement les échéances écoulées
+        // (idempotent via UNIQUE subscription_id+due_date) pour qu'elles apparaissent en retard.
+        try {
+            app(\App\Services\RecurringScheduler::class)->generateForHousehold($household);
+        } catch (\Throwable $e) {
+            // La création ne doit jamais échouer à cause de la génération d'échéances.
+        }
+
         return response()->json($sub, 201);
     }
 
@@ -177,6 +185,14 @@ class SubscriptionController extends Controller
             }
         }
 
+        // Cohérence store/update : quand un premier prélèvement est fourni, next_due_date
+        // (la date réellement utilisée par le calendrier, le dashboard et les alertes)
+        // doit suivre la modification — sinon la date affichée reste l'ancienne et
+        // l'utilisateur a l'impression que « la modification n'est pas enregistrée ».
+        if (! empty($data['first_charge'])) {
+            $data['next_due_date'] = $data['first_charge'];
+        }
+
         // Historique des tarifs : si le montant change, on conserve l'ancienne valeur
         // (détection « augmentation de prix », spec §10/§13 — jamais d'écrasement).
         $priceChanged = false;
@@ -192,6 +208,16 @@ class SubscriptionController extends Controller
         }
 
         $subscription->update($data);
+
+        // Prise en compte des dates ANTÉRIEURES : on régénère les échéances du foyer de
+        // façon idempotente (contrainte UNIQUE subscription_id+due_date) pour que les
+        // mensualités écoulées depuis une date passée apparaissent immédiatement en retard,
+        // au lieu d'attendre le prochain passage du planificateur.
+        try {
+            (app(\App\Services\RecurringScheduler::class))->generateForHousehold($subscription->household);
+        } catch (\Throwable $e) {
+            // Ne jamais faire échouer la sauvegarde à cause de la génération d'échéances.
+        }
 
         return response()->json(array_merge($subscription->fresh()->toArray(), [
             'price_changed' => $priceChanged,

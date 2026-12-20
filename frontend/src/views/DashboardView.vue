@@ -291,23 +291,34 @@ const creditsActifs = ref<Array<{ status?: string; monthly_with_insurance?: numb
 const chargesMensuelles = ref<number | null>(null);
 
 const restesAVivre = computed(() => {
-    const creditsMensuels = creditsActifs.value
-        .filter((c) => c.status === 'active')
-        .reduce((s, c) => s + Math.abs(Number(c.monthly_with_insurance ?? 0)), 0);
+    // Garde-fous explicites : même un état inattendu ne doit jamais casser le rendu du dashboard.
+    const txList: Tx[] = Array.isArray(txs.value) ? (txs.value as Tx[]) : [];
+    const crList: Array<{ status?: string; monthly_with_insurance?: number | string }> =
+        Array.isArray(creditsActifs.value) ? creditsActifs.value : [];
+
+    let creditsMensuels = 0;
+    for (const c of crList) {
+        if (c && c.status === 'active') { creditsMensuels += Math.abs(Number(c.monthly_with_insurance ?? 0)); }
+    }
 
     const today = new Date();
     const firstOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
-    const estIncome = (t: Tx) => t.type === 'income' || t.type === 'refund';
+    const estIncome = (t: Tx) => Boolean(t) && (t.type === 'income' || t.type === 'refund');
 
-    let revenusMois = txs.value
-        .filter((t) => estIncome(t) && new Date(t.date) >= firstOfMonth && new Date(t.date) <= today)
-        .reduce((s, t) => s + Math.abs(Number(t.amount)), 0);
+    let revenusMois = 0;
+    for (const t of txList) {
+        if (estIncome(t) && new Date(String(t.date)) >= firstOfMonth && new Date(String(t.date)) <= today) {
+            revenusMois += Math.abs(Number(t.amount));
+        }
+    }
     let mode: 'mois' | '30j' | null = revenusMois > 0 ? 'mois' : null;
 
     if (mode === null) {
         const cutoff = new Date(Date.now() - 30 * 86400000);
-        const r30 = txs.value.filter((t) => estIncome(t) && new Date(t.date) >= cutoff)
-            .reduce((s, t) => s + Math.abs(Number(t.amount)), 0);
+        let r30 = 0;
+        for (const t of txList) {
+            if (estIncome(t) && new Date(String(t.date)) >= cutoff) { r30 += Math.abs(Number(t.amount)); }
+        }
         if (r30 > 0) { revenusMois = r30; mode = '30j'; }
     }
 

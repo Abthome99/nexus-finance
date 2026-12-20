@@ -5,8 +5,28 @@
                 <h1 class="text-2xl font-bold text-slate-900 dark:text-white">📅 Calendrier des échéances</h1>
                 <p class="text-sm text-slate-500 dark:text-slate-400">Prélèvements, renouvellements et fins d’essai — couleurs par statut, filtres multiples.</p>
             </div>
-            <button @click="runAlerts" class="rounded-lg bg-amber-500 px-4 py-2 text-sm font-bold text-white transition hover:bg-amber-600">🔔 Vérifier les alertes</button>
+            <div class="flex flex-wrap items-center gap-2">
+                <button @click="runReconciliation" :disabled="reconBusy" class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-bold text-white transition hover:bg-emerald-500 disabled:opacity-50">{{ reconBusy ? '⟳ Rapprochement…' : '🤖 Lancer le rapprochement' }}</button>
+                <button @click="runAlerts" class="rounded-lg bg-amber-500 px-4 py-2 text-sm font-bold text-white transition hover:bg-amber-600">🔔 Vérifier les alertes</button>
+            </div>
         </header>
+
+        <!-- Rapprochement : résultat du dernier run + correspondances probables à confirmer -->
+        <section v-if="reconResult || pendingList.length" class="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4 dark:border-emerald-800/60">
+            <p v-if="reconResult && !pendingList.length" class="text-sm font-semibold text-emerald-700 dark:text-emerald-300">
+                ✅ Rapprochement terminé — {{ reconResult.auto_matched }} échéance(s) marquée(s) payée(s) automatiquement.
+            </p>
+            <template v-if="pendingList.length">
+                <p class="mb-2 text-sm font-bold text-amber-600 dark:text-amber-400">🔎 Correspondances probables à confirmer (montant et dates concordent, mots-clés absents) :</p>
+                <ul class="space-y-2">
+                    <li v-for="p in pendingList" :key="p.id" class="flex flex-wrap items-center gap-3 rounded-xl border border-white/10 bg-white/[.05] px-3 py-2">
+                        <span class="min-w-0 flex-1 truncate text-xs text-slate-600 dark:text-slate-300">Échéance #{{ p.occurrence_id }} · score {{ Number(p.score).toFixed(1) }} · écart {{ Number(p.amount_diff ?? 0).toFixed(2) }} €</span>
+                        <button @click="confirmPending(p.id)" class="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-emerald-500">✓ Confirmer le paiement</button>
+                        <button @click="rejectPending(p.id)" class="rounded-lg border border-rose-400/60 px-3 py-1.5 text-xs font-semibold text-rose-500 transition hover:bg-rose-500/10">✖ Rejeter</button>
+                    </li>
+                </ul>
+            </template>
+        </section>
 
         <!-- Barre d’outils : vue + filtres -->
         <section class="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800">
@@ -109,6 +129,12 @@
         <section v-if="selected" class="rounded-2xl border border-indigo-200 bg-indigo-50/60 p-5 dark:border-indigo-900 dark:bg-indigo-950/30">
             <h3 class="mb-1 font-bold text-slate-900 dark:text-white">{{ selected.subscription?.name }}</h3>
             <p class="mb-3 text-sm text-indigo-900/80 dark:text-indigo-200">Échéance du {{ selected.due_date }} · {{ money(selected.amount) }} · {{ selected.status_label }}</p>
+            <p v-if="selected.reconciliation?.status === 'auto_matched'" class="mb-3 inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-1 text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+                🤖 Payé automatiquement — rapprochement {{ selected.reconciliation.level === 'certain' ? 'certain' : 'confirmé' }} (score {{ selected.reconciliation.score.toFixed(1) }})
+            </p>
+            <p v-else-if="selected.reconciliation?.status === 'pending'" class="mb-3 inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 px-2.5 py-1 text-[11px] font-bold text-amber-600 dark:text-amber-400">
+                🔎 Correspondance probable en attente de confirmation
+            </p>
             <div class="flex flex-wrap gap-2">
                 <button @click="paySelected" :disabled="selected.status === 'paid'"
                     class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-bold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-40">✓ Enregistrer le paiement</button>
@@ -145,6 +171,7 @@ import { api, asList, fmtEUR } from '../api/client';
 interface Occurrence {
     id: number; due_date: string; amount: number | string; currency: string;
     status: string; status_label: string; effective_status?: string;
+    reconciliation?: { log_id: number; level: string; status: string; score: number } | null;
     subscription?: { id: number; name: string; kind?: string; frequency?: string; category?: { id?: string; name?: string; color?: string }; account?: { id?: string; name?: string }; merchant?: { id?: number; name?: string } } | null;
 }
 interface Account { id: string; name: string }
@@ -155,6 +182,40 @@ const money = (v: number | string) => fmtEUR(Number(v));
 
 const view = ref<'Mois' | 'Semaine' | 'Liste'>('Mois');
 const occurrences = ref<Occurrence[]>([]);
+
+// ---------- Rapprochement bancaire : run, correspondances probables, badges ----------
+const reconBusy = ref(false);
+const reconResult = ref<{ auto_matched: number; pending: number } | null>(null);
+const pendingList = ref<Array<{ id: number; occurrence_id: number; score?: number | string; amount_diff?: number | string }>>([]);
+
+async function runReconciliation() {
+    reconBusy.value = true;
+    try {
+        reconResult.value = await api<{ auto_matched: number; pending: number }>('/reconciliation/run', { method: 'POST' });
+        if (reconResult.value.pending > 0) {
+            const res = await api<{ pending: Array<{ id: number; occurrence_id: number; score?: number | string; amount_diff?: number | string }> }>('/reconciliation/pending');
+            pendingList.value = res.pending ?? [];
+        } else {
+            pendingList.value = [];
+        }
+        await load();
+    } catch {
+        reconResult.value = null;
+    } finally {
+        reconBusy.value = false;
+    }
+}
+
+async function confirmPending(logId: number) {
+    const ok = await api<{ confirmed: boolean }>(`/reconciliation/logs/${logId}/confirm`, { method: 'POST' });
+    pendingList.value = pendingList.value.filter((p) => p.id !== logId);
+    if (ok.confirmed) { await load(); }
+}
+
+async function rejectPending(logId: number) {
+    await api(`/reconciliation/logs/${logId}/reject`, { method: 'POST' });
+    pendingList.value = pendingList.value.filter((p) => p.id !== logId);
+}
 const accounts = ref<Account[]>([]);
 const categories = ref<Category[]>([]);
 const alerts = ref<Alert[]>([]);

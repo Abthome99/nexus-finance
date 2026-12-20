@@ -365,10 +365,26 @@ class SubscriptionController extends Controller
             $query->limit(min($limit, 500));
         }
 
-        return response()->json($query->get()->map(function (RecurringOccurrence $o) {
+        $rows = $query->get();
+
+        // Traces de rapprochement : UNE seule requête pour toutes les échéances renvoyées.
+        $reconByOcc = \Illuminate\Support\Facades\DB::table('reconciliation_logs')
+            ->whereIn('occurrence_id', $rows->pluck('id'))
+            ->orderByDesc('id')
+            ->get()
+            ->groupBy('occurrence_id');
+
+        return response()->json($rows->map(function (RecurringOccurrence $o) use ($reconByOcc) {
             $a = $o->toArray();
             $a['effective_status'] = $o->effectiveStatus();
             $a['status_label'] = RecurringOccurrence::statusLabels()[$o->effectiveStatus()] ?? $o->effectiveStatus();
+            $log = $reconByOcc->get($o->id)?->first();
+            $a['reconciliation'] = $log ? [
+                'log_id' => (int) $log->id,
+                'level' => (string) $log->level,
+                'status' => (string) $log->status,
+                'score' => (float) $log->score,
+            ] : null;
             return $a;
         }));
     }

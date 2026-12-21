@@ -41,7 +41,8 @@ const routes: RouteRecordRaw[] = [
             { path: 'previsions', name: 'previsions', component: () => import('../views/PrevisionsView.vue'), meta: { title: 'Prévisions', icon: 'crystal' } },
             { path: 'rapports', name: 'reports.summary', component: () => import('../views/RapportsView.vue'), meta: { title: 'Rapports', icon: 'doc', module: 'Rapports & statistiques' } },
             // Nouveau : Projet et Simulations — pages honnêtes « En construction » (même pattern que Épargne/Famille).
-            { path: 'projet', name: 'module.soon.projet', component: () => import('../views/ModuleSoon.vue'), meta: { title: 'Projet', icon: 'folder', module: 'Projet' } },
+            { path: 'projets', name: 'projects', component: () => import('../views/ProjectsView.vue'), meta: { title: 'Projets', icon: 'folder' } },
+            { path: 'projet', redirect: { name: 'projects' } },
             { path: 'simulations', name: 'simulations', component: () => import('../views/SimulationsView.vue'), meta: { title: 'Simulations', icon: 'calculator' } },
             { path: 'automations', name: 'module.soon.automations', component: () => import('../views/ModuleSoon.vue'), meta: { title: 'Automations', icon: 'gears', module: 'Automatisations' } },
             { path: 'famille', name: 'module.soon.famille', component: () => import('../views/ModuleSoon.vue'), meta: { title: 'Famille', icon: 'users', module: 'Famille & partage' } },

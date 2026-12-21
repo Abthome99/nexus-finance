@@ -132,6 +132,19 @@ Route::prefix('v1')->group(function () {
         Route::post('/simulations', [App\Http\Controllers\SimulationController::class, 'store']);
         Route::delete('/simulations/{simulation}', [App\Http\Controllers\SimulationController::class, 'destroy']);
 
+        // --- Projets : gestion, tâches/jalons, dépenses rattachées ---
+        Route::get('/projects', [App\Http\Controllers\ProjectController::class, 'index']);
+        Route::post('/projects', [App\Http\Controllers\ProjectController::class, 'store']);
+        Route::put('/projects/{project}', [App\Http\Controllers\ProjectController::class, 'update']);
+        Route::delete('/projects/{project}', [App\Http\Controllers\ProjectController::class, 'destroy']);
+        Route::get('/projects/{project}/tasks', [App\Http\Controllers\ProjectController::class, 'tasksList']);
+        Route::post('/projects/{project}/tasks', [App\Http\Controllers\ProjectController::class, 'taskStore']);
+        Route::put('/projects/tasks/{task}', [App\Http\Controllers\ProjectController::class, 'taskUpdate']);
+        Route::delete('/projects/tasks/{task}', [App\Http\Controllers\ProjectController::class, 'taskDestroy']);
+        Route::get('/projects/{project}/expenses', [App\Http\Controllers\ProjectController::class, 'expenses']);
+        Route::post('/projects/{project}/expenses/attach', [App\Http\Controllers\ProjectController::class, 'attachExpense']);
+        Route::post('/projects/{project}/expenses/detach', [App\Http\Controllers\ProjectController::class, 'detachExpense']);
+
         // --- Imports, exports et rapports ---
         Route::post('/imports/transactions', [App\Http\Controllers\ImportController::class, 'store']);
         Route::get('/exports/{format}', [App\Http\Controllers\ExportController::class, 'show'])

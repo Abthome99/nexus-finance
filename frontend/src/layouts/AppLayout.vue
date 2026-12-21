@@ -248,7 +248,7 @@ const navSections: NavSection[] = [
         { name: 'module9.dashboard', title: 'Charges récurrentes', icon: Repeat, kind: 'group' },
         { name: 'budgets', title: 'Budgets', icon: ChartPie },
         { name: 'savings', title: 'Épargne', icon: PiggyBank },
-        { name: 'module.soon.projet', title: 'Projet', icon: FolderKanban },
+        { name: 'projects', title: 'Projets', icon: FolderKanban },
     ] },
     { id: 'patrimoine', label: 'Patrimoine & financement', items: [
         { name: 'patrimoine', title: 'Patrimoine', icon: Building2 },

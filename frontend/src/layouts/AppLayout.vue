@@ -257,7 +257,7 @@ const navSections: NavSection[] = [
     ] },
     { id: 'analyse', label: 'Analyse & planification', items: [
         { name: 'previsions', title: 'Prévisions', icon: Telescope },
-        { name: 'module.soon.simulations', title: 'Simulations', icon: Calculator },
+        { name: 'simulations', title: 'Simulations', icon: Calculator },
         { name: 'reports.summary', title: 'Rapports', icon: FileText },
     ] },
     { id: 'ia', label: 'Intelligence & automatisation', items: [

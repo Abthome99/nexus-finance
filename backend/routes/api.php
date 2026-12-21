@@ -126,6 +126,12 @@ Route::prefix('v1')->group(function () {
         Route::post('/savings/{goal}/contributions', [App\Http\Controllers\SavingsController::class, 'addContribution']);
         Route::delete('/savings/contributions/{contribution}', [App\Http\Controllers\SavingsController::class, 'deleteContribution']);
 
+        // --- Simulations what-if (prêts nouveaux projets) ---
+        Route::post('/simulations/compute', [App\Http\Controllers\SimulationController::class, 'compute']);
+        Route::get('/simulations', [App\Http\Controllers\SimulationController::class, 'index']);
+        Route::post('/simulations', [App\Http\Controllers\SimulationController::class, 'store']);
+        Route::delete('/simulations/{simulation}', [App\Http\Controllers\SimulationController::class, 'destroy']);
+
         // --- Imports, exports et rapports ---
         Route::post('/imports/transactions', [App\Http\Controllers\ImportController::class, 'store']);
         Route::get('/exports/{format}', [App\Http\Controllers\ExportController::class, 'show'])

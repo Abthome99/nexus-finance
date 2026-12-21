@@ -114,6 +114,7 @@ Route::prefix('v1')->group(function () {
         Route::get('/reconciliation/pending', [App\Http\Controllers\ReconciliationController::class, 'pending']);
         Route::post('/reconciliation/logs/{log}/confirm', [App\Http\Controllers\ReconciliationController::class, 'confirm']);
         Route::post('/reconciliation/logs/{log}/reject', [App\Http\Controllers\ReconciliationController::class, 'reject']);
+        Route::get('/reconciliation/history', [App\Http\Controllers\ReconciliationController::class, 'history']);
 
         // --- Imports, exports et rapports ---
         Route::post('/imports/transactions', [App\Http\Controllers\ImportController::class, 'store']);

@@ -279,6 +279,7 @@ const chargeChildItems = [
     { name: 'module9.upcoming', title: 'Échéances à venir' },
     { name: 'module9.calendar', title: 'Calendrier des échéances' },
     { name: 'module9.detection', title: 'Détection & rapports' },
+    { name: 'module9.reconciliation', title: 'Rapprochement bancaire' },
     { name: 'module9.history', title: 'Historique des paiements' },
     { name: 'module9.providers', title: 'Fournisseurs et organismes' },
     { name: 'module9.stats', title: 'Statistiques et analyses' },

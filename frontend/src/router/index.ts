@@ -25,6 +25,7 @@ const routes: RouteRecordRaw[] = [
             { path: 'subscriptions/upcoming', name: 'module9.upcoming', component: () => import('../views/UpcomingDueView.vue'), meta: { title: 'Échéances à venir', icon: 'clock' } },
             { path: 'subscriptions/calendar', name: 'module9.calendar', component: () => import('../views/RecurringCalendarView.vue'), meta: { title: 'Calendrier des échéances', icon: 'pie' } },
             { path: 'subscriptions/detection', name: 'module9.detection', component: () => import('../views/RecurringDetectionView.vue'), meta: { title: 'Détection & rapports', icon: 'tag' } },
+            { path: 'subscriptions/reconciliation', name: 'module9.reconciliation', component: () => import('../views/ReconciliationView.vue'), meta: { title: 'Rapprochement bancaire', icon: 'link' } },
             { path: 'subscriptions/history', name: 'module9.history', component: () => import('../views/PaymentHistoryView.vue'), meta: { title: 'Historique des paiements', icon: 'history' } },
             { path: 'subscriptions/providers', name: 'module9.providers', component: () => import('../views/ProvidersView.vue'), meta: { title: 'Fournisseurs et organismes', icon: 'building' } },
             { path: 'subscriptions/stats', name: 'module9.stats', component: () => import('../views/StatsView.vue'), meta: { title: 'Statistiques et analyses', icon: 'bars' } },

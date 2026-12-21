@@ -41,14 +41,22 @@ class ReconciliationService
         $pendingCount = 0;
 
         foreach ($subscriptions as $sub) {
+            // Les échéances EN RETARD sont aussi rapprochables : c'est typiquement
+            // là que le prélèvement bancaire a déjà eu lieu sans être rattaché.
             $occurrences = DB::table('recurring_occurrences')
                 ->where('household_id', $householdId)
                 ->where('subscription_id', $sub->id)
-                ->where('status', 'planned')
+                ->whereIn('status', ['planned', 'overdue'])
                 ->orderBy('due_date')
                 ->get();
 
             foreach ($occurrences as $occ) {
+                // Fenêtre de dates OBLIGATOIRE : une échéance trop éloignée (passée ou
+                // future au-delà de la fenêtre) ne doit jamais être rapprochée d'une
+                // transaction récente — sous peine de polluer la file « probable ».
+                $occDue = substr((string) $occ->due_date, 0, 10);
+                if ($occDue < $winStart || $occDue > $winEnd) { continue; }
+
                 $best = null;
                 $bestScore = 0.0;
                 $bestDiff = null;
@@ -62,7 +70,8 @@ class ReconciliationService
 
                     // Précondition : montant concordant (score de base 2).
                     $score = 2.0;
-                    $deltaDays = (int) abs((strtotime((string) $occ->due_date) - strtotime((string) $tx->date)) / 86400);
+                    $deltaDays = (int) abs((strtotime($occDue) - strtotime(substr((string) $tx->date, 0, 10))) / 86400);
+                    if ($deltaDays > self::DATE_WINDOW_AFTER_DAYS + self::DATE_WINDOW_BEFORE_DAYS) { continue; }
                     if ($deltaDays <= 3) { $score += 1.5; } elseif ($deltaDays <= 14) { $score += 0.75; }
 
                     $haystack = mb_strtolower((string) $tx->description);
@@ -105,7 +114,7 @@ class ReconciliationService
         $sub = Subscription::find($log->subscription_id);
         $occ = DB::table('recurring_occurrences')->where('id', $log->occurrence_id)->first();
         $tx = Transaction::find($log->transaction_id);
-        if (! $sub || ! $occ || ! $tx || $occ->status !== 'planned' || (int) ($tx->occurrence_id ?? 0) > 0) {
+        if (! $sub || ! $occ || ! $tx || ! in_array($occ->status, ['planned', 'overdue'], true) || (int) ($tx->occurrence_id ?? 0) > 0) {
             DB::table('reconciliation_logs')->where('id', $logId)->update(['status' => 'rejected']);
             return false;
         }
@@ -117,6 +126,15 @@ class ReconciliationService
                 'updated_at' => now(),
             ]);
             DB::table('recurring_occurrences')->where('id', $occ->id)->update(['status' => 'paid', 'updated_at' => now()]);
+            // Anti-double comptabilisation : la souscription passe au cycle suivant,
+            // exactement comme payOccurrence() — sinon l'échéance serait à nouveau
+            // comptée en charge à venir / prévision après avoir été payée.
+            $subProbe = new Subscription([
+                'frequency' => (string) $sub->frequency,
+                'custom_interval' => $sub->custom_interval,
+                'custom_unit' => $sub->custom_unit,
+            ]);
+            $sub->update(['next_due_date' => $subProbe->advanceNextDue((string) $occ->due_date)]);
             DB::table('reconciliation_logs')->where('id', $logId)->update([
                 'status' => 'confirmed',
                 'transaction_id' => $tx->id,
@@ -148,6 +166,7 @@ class ReconciliationService
             if ($linked < 1) { DB::rollBack(); return false; } // contrainte UNIQUE respectée : transaction déjà prise
 
             DB::table('recurring_occurrences')->where('id', $occ->id)->update(['status' => 'paid', 'updated_at' => now()]);
+            $this->advanceSubscriptionCycle($sub, (string) $occ->due_date);
             DB::table('reconciliation_logs')->insert([
                 'household_id' => $householdId,
                 'subscription_id' => $sub->id,
@@ -191,6 +210,17 @@ class ReconciliationService
             'created_at' => now(),
             'updated_at' => now(),
         ]);
+    }
+
+    /** Avance next_due_date d'un cycle complet depuis la date réellement payée (anti-double comptabilisation). */
+    private function advanceSubscriptionCycle(Subscription $sub, string $paidOccurrenceDue): void
+    {
+        $probe = new Subscription([
+            'frequency' => (string) $sub->frequency,
+            'custom_interval' => $sub->custom_interval,
+            'custom_unit' => $sub->custom_unit,
+        ]);
+        $sub->update(['next_due_date' => $probe->advanceNextDue($paidOccurrenceDue)]);
     }
 
     /** Mots-clés normalisés du prêteur/organisme (mots ≥ 5 caractères + références contractuelles). */

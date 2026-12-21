@@ -288,6 +288,8 @@ const trendOf = (cur: number, prev: number): number | null => prev > 0 ? ((cur -
 // Charges fixes = total mensuel normalisé des subscriptions actives (inclut automatiquement
 // les mensualités de crédits synchronisées, sans double comptabilisation).
 const creditsActifs = ref<Array<{ status?: string; monthly_with_insurance?: number | string }>>([]);
+// Épargne réelle (module Épargne) — repli sur le flux net si l'endpoint échoue.
+const savingsSummary = ref<{ this_month_total?: string; last_month_total?: string } | null>(null);
 const chargesMensuelles = ref<number | null>(null);
 
 const restesAVivre = computed(() => {
@@ -338,7 +340,11 @@ const kpis = computed(() => {
     const balance = accounts.value.reduce((s, a) => s + num(a.balance), 0);
     const cur = sumInMonth(0);
     const prev = sumInMonth(1);
-    const savings = cur.income - cur.expense;
+    // Source de vérité : versements réels du module Épargne ; repli honnête sur le flux net
+    // uniquement si l'endpoint n'a pas répondu (aucune donnée inventée par ailleurs).
+    const savTotal = Number(savingsSummary.value?.this_month_total ?? NaN);
+    const savPrev = Number(savingsSummary.value?.last_month_total ?? NaN);
+    const savings = Number.isFinite(savTotal) ? savTotal : cur.income - cur.expense;
 
     return [
         { label: 'Solde total', value: money(balance), icon: '💳',
@@ -352,7 +358,7 @@ const kpis = computed(() => {
           trend: trendOf(cur.expense, prev.expense), spark: sparkFor('expense'), sparkMax: Math.max(...sparkFor('expense'), 1), sparkColor: '#fb7185' },
         { label: 'Épargne du mois', value: money(savings), icon: '🐖',
           cardCls: 'border-violet-400/30 bg-gradient-to-br from-violet-950/60 to-slate-950/60', glow: 'rgba(167,139,250,.5)', iconBg: 'linear-gradient(135deg,#8b5cf6,#6d28d9)',
-          trend: trendOf(savings, prev.income - prev.expense), spark: sparkFor('net'), sparkMax: Math.max(...sparkFor('net').map(Math.abs), 1), sparkColor: '#a78bfa' },
+          trend: Number.isFinite(savPrev) ? trendOf(savings, savPrev) : null, spark: sparkFor('net'), sparkMax: Math.max(...sparkFor('net').map(Math.abs), 1), sparkColor: '#a78bfa' },
     ];
 });
 
@@ -470,13 +476,14 @@ async function load() {
         : '/transactions?per_page=200';
 
     // allSettled : un endpoint défaillant ne doit plus faire tomber toute la page.
-    const [accR, txR, budR, catR, anR, loansR] = await Promise.allSettled([
+    const [accR, txR, budR, catR, anR, loansR, savR] = await Promise.allSettled([
         api<unknown>('/accounts'),
         api<unknown>(txQuery),
         api<unknown>('/budgets'),
         api<unknown>('/categories'),
         api<unknown>('/subscriptions/analytics'),
         api<unknown>('/loans'),
+        api<unknown>('/savings/summary'),
     ]);
 
     const val = <T,>(r: PromiseSettledResult<T>, fallback: T): T => r.status === 'fulfilled' ? r.value : fallback;
@@ -485,6 +492,10 @@ async function load() {
 
     // Reste à vivre : mensualités de crédits + charges fixes normalisées (données réelles).
     creditsActifs.value = asList<{ status?: string; monthly_with_insurance?: number | string }>(val(loansR, []));
+
+    // Épargne du mois : contributions réellement enregistrées dans le module Épargne.
+    const sav = val(savR, null) as { this_month_total?: string; last_month_total?: string } | null;
+    savingsSummary.value = sav && typeof sav.this_month_total !== 'undefined' ? sav : null;
     const anParsed = val(anR, null) as { monthly_total?: number | string } | null;
     chargesMensuelles.value = anParsed && anParsed.monthly_total !== undefined ? Number(anParsed.monthly_total) : null;
     const parsed = val(txR, []) as { data?: Tx[] } | Tx[];

@@ -116,6 +116,16 @@ Route::prefix('v1')->group(function () {
         Route::post('/reconciliation/logs/{log}/reject', [App\Http\Controllers\ReconciliationController::class, 'reject']);
         Route::get('/reconciliation/history', [App\Http\Controllers\ReconciliationController::class, 'history']);
 
+        // --- Épargne : objectifs et contributions ---
+        Route::get('/savings', [App\Http\Controllers\SavingsController::class, 'index']);
+        Route::post('/savings', [App\Http\Controllers\SavingsController::class, 'store']);
+        Route::get('/savings/summary', [App\Http\Controllers\SavingsController::class, 'dashboardSummary']);
+        Route::get('/savings/contributions', [App\Http\Controllers\SavingsController::class, 'recent']);
+        Route::put('/savings/{goal}', [App\Http\Controllers\SavingsController::class, 'update']);
+        Route::delete('/savings/{goal}', [App\Http\Controllers\SavingsController::class, 'destroy']);
+        Route::post('/savings/{goal}/contributions', [App\Http\Controllers\SavingsController::class, 'addContribution']);
+        Route::delete('/savings/contributions/{contribution}', [App\Http\Controllers\SavingsController::class, 'deleteContribution']);
+
         // --- Imports, exports et rapports ---
         Route::post('/imports/transactions', [App\Http\Controllers\ImportController::class, 'store']);
         Route::get('/exports/{format}', [App\Http\Controllers\ExportController::class, 'show'])

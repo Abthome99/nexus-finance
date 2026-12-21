@@ -34,7 +34,7 @@ const routes: RouteRecordRaw[] = [
             { path: 'assistant', name: 'assistant', component: () => import('../views/AiView.vue'), meta: { title: 'Assistant IA', icon: 'chip' } },
 
             // Modules en construction — page honnête « bientôt disponible » (aucune fausse fonctionnalité).
-            { path: 'epargne', name: 'module.soon.epargne', component: () => import('../views/ModuleSoon.vue'), meta: { title: 'Épargne', icon: 'savings', module: 'Épargne' } },
+            { path: 'epargne', name: 'savings', component: () => import('../views/SavingsView.vue'), meta: { title: 'Épargne', icon: 'piggy' } },
             { path: 'patrimoine', name: 'patrimoine', component: () => import('../views/PatrimoineView.vue'), meta: { title: 'Patrimoine', icon: 'building2' } },
             { path: 'credits', name: 'credits', component: () => import('../views/CreditsView.vue'), meta: { title: 'Crédits & emprunts', icon: 'banknotes' } },
             { path: 'investissements', name: 'investissements', component: () => import('../views/InvestissementsView.vue'), meta: { title: 'Investissements', icon: 'trend' } },

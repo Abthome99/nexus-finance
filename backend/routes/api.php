@@ -132,6 +132,16 @@ Route::prefix('v1')->group(function () {
         Route::post('/simulations', [App\Http\Controllers\SimulationController::class, 'store']);
         Route::delete('/simulations/{simulation}', [App\Http\Controllers\SimulationController::class, 'destroy']);
 
+        // --- Automatisations : règles, exécutions planifiables et notifications ---
+        Route::get('/automations', [App\Http\Controllers\AutomationController::class, 'index']);
+        Route::post('/automations', [App\Http\Controllers\AutomationController::class, 'store']);
+        Route::put('/automations/{rule}', [App\Http\Controllers\AutomationController::class, 'update']);
+        Route::patch('/automations/{rule}/toggle', [App\Http\Controllers\AutomationController::class, 'toggle']);
+        Route::delete('/automations/{rule}', [App\Http\Controllers\AutomationController::class, 'destroy']);
+        Route::post('/automations/run-now', [App\Http\Controllers\AutomationController::class, 'runNow']);
+        Route::get('/automations/notifications', [App\Http\Controllers\AutomationController::class, 'notifications']);
+        Route::post('/automations/notifications/{id}/read', [App\Http\Controllers\AutomationController::class, 'markRead']);
+
         // --- Projets : gestion, tâches/jalons, dépenses rattachées ---
         Route::get('/projects', [App\Http\Controllers\ProjectController::class, 'index']);
         Route::post('/projects', [App\Http\Controllers\ProjectController::class, 'store']);

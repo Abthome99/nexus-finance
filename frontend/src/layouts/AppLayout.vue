@@ -262,7 +262,7 @@ const navSections: NavSection[] = [
     ] },
     { id: 'ia', label: 'Intelligence & automatisation', items: [
         { name: 'assistant', title: 'Assistant IA', icon: Bot },
-        { name: 'module.soon.automations', title: 'Automatisations', icon: Zap },
+        { name: 'automations', title: 'Automatisations', icon: Zap },
     ] },
     { id: 'espace', label: 'Espace & configuration', items: [
         { name: 'module.soon.famille', title: 'Famille', icon: Users },

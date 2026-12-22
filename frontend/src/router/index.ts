@@ -44,7 +44,7 @@ const routes: RouteRecordRaw[] = [
             { path: 'projets', name: 'projects', component: () => import('../views/ProjectsView.vue'), meta: { title: 'Projets', icon: 'folder' } },
             { path: 'projet', redirect: { name: 'projects' } },
             { path: 'simulations', name: 'simulations', component: () => import('../views/SimulationsView.vue'), meta: { title: 'Simulations', icon: 'calculator' } },
-            { path: 'automations', name: 'module.soon.automations', component: () => import('../views/ModuleSoon.vue'), meta: { title: 'Automations', icon: 'gears', module: 'Automatisations' } },
+            { path: 'automations', name: 'automations', component: () => import('../views/AutomationsView.vue'), meta: { title: 'Automatisations', icon: 'zap' } },
             { path: 'famille', name: 'module.soon.famille', component: () => import('../views/ModuleSoon.vue'), meta: { title: 'Famille', icon: 'users', module: 'Famille & partage' } },
         ],
     },

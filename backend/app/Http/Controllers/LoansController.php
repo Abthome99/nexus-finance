@@ -110,6 +110,15 @@ class LoansController extends Controller
      * - clos/prépayé → archive la charge liée (disparaît des totaux actifs, historique conservé)
      */
     /** Délègue au service dédié — source unique de vérité pour crédit → charge fixe. */
+    /** Détail d'un prêt : données brutes + bloc calculé complet (capital restant dû, prochaine échéance…). */
+    public function show(Request $request, Loan $loan)
+    {
+        $household = $this->resolveHousehold($request);
+        abort_unless((string) $loan->household_id === (string) $household->id, 403);
+
+        return response()->json(array_merge($loan->toArray(), $this->computedBlock($loan)));
+    }
+
     private function syncSubscription(Loan $loan): void
     {
         $this->chargeSync->sync($loan);

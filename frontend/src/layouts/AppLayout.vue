@@ -265,7 +265,7 @@ const navSections: NavSection[] = [
         { name: 'automations', title: 'Automatisations', icon: Zap },
     ] },
     { id: 'espace', label: 'Espace & configuration', items: [
-        { name: 'module.soon.famille', title: 'Famille', icon: Users },
+        { name: 'family', title: 'Famille', icon: Users },
         { name: 'module9.settings', title: 'Paramètres', icon: Settings },
     ] },
 ];

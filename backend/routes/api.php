@@ -22,6 +22,11 @@ Route::prefix('v1')->group(function () {
         // --- Foyers / espaces ---
         Route::apiResource('households', App\Http\Controllers\HouseholdController::class);
 
+        // --- Famille : foyer courant, membres, rôles, retrait (v1 sans invitation) ---
+        Route::get('/family/members', [App\Http\Controllers\FamilyController::class, 'members']);
+        Route::patch('/family/members/{member}/role', [App\Http\Controllers\FamilyController::class, 'updateRole']);
+        Route::delete('/family/members/{member}', [App\Http\Controllers\FamilyController::class, 'removeMember']);
+
         // --- IA locale (Ollama) : chat + tools contrôlés ---
         Route::post('/ai/chat', [App\Http\Controllers\AiController::class, 'chat'])->middleware('throttle:30,1');
 

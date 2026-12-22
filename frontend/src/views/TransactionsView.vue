@@ -135,6 +135,10 @@ async function load() {
         txs.value = asList<Tx>((txRaw as any)?.data ?? txRaw);
         accounts.value = asList<Account>(accRaw);
         categories.value = asList<Category>(catRaw);
+        // Compte par défaut pré-sélectionné : qu'une saisie ne parte jamais sans compte
+        // (sinon invisible au solde total, cf. corrections du 23/12).
+        if (!form.account_from_id && accounts.value.length) form.account_from_id = accounts.value[0].id;
+        if (!form.account_to_id && accounts.value.length) form.account_to_id = accounts.value[0].id;
     } catch (e) { error.value = e instanceof Error ? e.message : 'Chargement impossible.'; }
 }
 

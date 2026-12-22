@@ -242,7 +242,7 @@ const periods: { key: typeof period.value; label: string }[] = [
     { key: '1a', label: '1a' }, { key: 'tout', label: 'Tout' },
 ];
 
-interface Tx { id: number | string; date: string; type: string; amount: number | string; description?: string; category_id?: string | null; }
+interface Tx { id: number | string; date: string; type: string; amount: number | string; description?: string; category_id?: string | null; account_id_from?: string | null; account_id_to?: string | null; status?: string; }
 interface Account { id: string; name: string; balance: number | string; initial_balance?: number | string; }
 interface Budget { id: string; category_id?: string; amount_limit: number | string; period_start?: string | null; }
 
@@ -337,7 +337,18 @@ const restesAVivre = computed(() => {
 });
 
 const kpis = computed(() => {
-    const balance = accounts.value.reduce((s, a) => s + num(a.balance), 0);
+    // Solde honnête : soldes des comptes rattachés (journal) PLUS les opérations publiées
+    // sans compte — sinon « Salarié », paiements hors compte etc. resteraient invisibles.
+    // Les virements internes sont exclus (jamais comptés deux fois). Se self-corrige :
+    // une fois rattachée à un compte, l'opération sort de ce segment.
+    const orphanNet = (Array.isArray(txs.value) ? txs.value : []).reduce((sum, t) => {
+        if (!t || typeof t.amount === 'undefined') return sum;
+        if ((t.account_id_from ?? null) !== null || (t.account_id_to ?? null) !== null) return sum;
+        if (t.type === 'transfer') return sum;
+        const sign = ['income', 'refund'].includes(t.type) ? 1 : -1;
+        return sum + sign * Math.abs(Number(t.amount));
+    }, 0);
+    const balance = accounts.value.reduce((s, a) => s + num(a.balance), 0) + orphanNet;
     const cur = sumInMonth(0);
     const prev = sumInMonth(1);
     // Source de vérité : versements réels du module Épargne ; repli honnête sur le flux net

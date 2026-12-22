@@ -321,21 +321,12 @@ class SubscriptionController extends Controller
                 ]);
                 $transactionId = $transaction->id;
             } else {
-                // Paiement hors compte bancaire (espèces, carte hors app) : on enregistre
-                // quand même la dépense (sans écriture au journal pour l'instant) afin
-                // qu'elle apparaisse aux dépenses du mois de l'accueil. L'occurrence_id
-                // rattaché + le garde « déjà payée → 409 » empêchent tout doublon.
-                $transaction = $household->transactions()->create([
-                    'date' => $paidOn,
-                    'type' => 'expense',
-                    'amount' => $amount,
-                    'description' => $description,
-                    'status' => 'posted',
-                    'source' => 'subscription_occurrence',
-                    'occurrence_id' => $occurrence->id,
-                    'created_by' => Auth::id(),
-                ]);
-                $transactionId = $transaction->id;
+                // Paiement hors compte explicite : on retombe sur le compte de la charge
+                // puis le premier compte du foyer — la dépense est ainsi journalisée et
+                // déduite du solde total. À défaut (aucun compte), elle reste enregistrée
+                // rattachée à l'occurrence (visible au solde via les opérations non rattachées).
+                $fallback = $subscription->account_id ?? \App\Models\Account::where('household_id', $household->id)->orderBy('id')->value('id');
+                $transactionId = $this->recordExpenseTransaction($household, $paidOn, $amount, $description, $fallback, (int) $occurrence->id, 'subscription_occurrence');
             }
 
             $log = PaymentLog::create([
@@ -498,21 +489,14 @@ class SubscriptionController extends Controller
 
                     // Anti-double comptabilisation : on rattache d'abord une transaction
                     // bancaire existante correspondante ; sinon on enregistre la dépense
-                    // pour qu'elle apparaisse aux dépenses du mois de l'accueil.
+                    // (journalisée sur un compte de secours si disponible) pour qu'elle
+                    // apparaisse aux dépenses du mois ET soit déduite du solde total.
                     $match = $this->findMatchingTransaction($household, $occ);
                     if ($match) {
                         $match->update(['occurrence_id' => $occ->id]);
                     } else {
-                        $household->transactions()->create([
-                            'date' => now()->format('Y-m-d'),
-                            'type' => 'expense',
-                            'amount' => (float) ($occ->amount ?? $subscription->amount),
-                            'description' => $request->input('note') ?: sprintf('Paiement — %s', $subscription->name),
-                            'status' => 'posted',
-                            'source' => 'mark_paid',
-                            'occurrence_id' => $occ->id,
-                            'created_by' => Auth::id(),
-                        ]);
+                        $fallback = $subscription->account_id ?? \App\Models\Account::where('household_id', $household->id)->orderBy('id')->value('id');
+                        $this->recordExpenseTransaction($household, now()->format('Y-m-d'), (float) ($occ->amount ?? $subscription->amount), $request->input('note') ?: sprintf('Paiement — %s', $subscription->name), $fallback, (int) $occ->id, 'mark_paid');
                     }
                 }
             }
@@ -530,6 +514,42 @@ class SubscriptionController extends Controller
             $subscription->fresh()->toArray(),
             ['payment_log_id' => $result->id]
         ));
+    }
+
+    /**
+     * Enregistre une dépense avec écriture comptable si un compte est disponible
+     * (journal + transaction liés), sinon en standalone rattaché à l'occurrence.
+     * Utilisé par payOccurrence ET markPaid — source unique de vérité.
+     */
+    private function recordExpenseTransaction(\App\Models\Household $household, string $paidOn, float $amount, string $description, ?string $accountId, int $occurrenceId, string $source): int
+    {
+        if ($accountId !== null) {
+            $journal = app(\App\Services\TransactionService::class)->record($household, [
+                'type' => 'expense',
+                'date' => $paidOn,
+                'amount' => $amount,
+                'description' => $description,
+                'account_from_id' => $accountId,
+            ]);
+            $firstLineId = \App\Models\JournalLine::where('journal_id', $journal->id)->orderBy('id')->value('id');
+        } else {
+            $firstLineId = null;
+        }
+
+        $tx = $household->transactions()->create([
+            'date' => $paidOn,
+            'type' => 'expense',
+            'amount' => $amount,
+            'description' => $description,
+            'account_id_from' => $accountId,
+            'journal_line_id' => $firstLineId,
+            'status' => 'posted',
+            'source' => $source,
+            'occurrence_id' => $occurrenceId,
+            'created_by' => Auth::id(),
+        ]);
+
+        return (int) $tx->id;
     }
 
     /** Détail d'une charge/abonnement : relations chargées + contrôle d'appartenance au foyer. */

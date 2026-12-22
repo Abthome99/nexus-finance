@@ -41,8 +41,9 @@ class ProjectController extends Controller
             ->selectRaw('project_id, COUNT(*) AS total, SUM(CASE WHEN completed_at IS NOT NULL THEN 1 ELSE 0 END) AS done')
             ->groupBy('project_id')->get()->keyBy('project_id');
 
+        // Tri métier compatible PostgreSQL (FIELD() n'existe qu'en MySQL).
         $projects = Project::where('household_id', $household->id)
-            ->orderByRaw("FIELD(status, 'in_progress','planned','done','archived','cancelled')")
+            ->orderByRaw("CASE status WHEN 'in_progress' THEN 0 WHEN 'planned' THEN 1 WHEN 'done' THEN 2 ELSE 3 END")
             ->orderBy('name')
             ->get()
             ->map(function (Project $p) use ($spent, $tasks) {

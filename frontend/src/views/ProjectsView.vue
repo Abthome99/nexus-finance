@@ -200,7 +200,9 @@ async function load() {
 async function loadUnlinked() {
     try {
         const t = await api<unknown>('/transactions?per_page=200');
-        const arr = (Array.isArray(t) ? t : (t as { data?: unknown[] }).data ?? []) as Array<{ id: number; date: string; description?: string | null; amount: string; type: string; project_id?: unknown }>;
+        // /transactions = paginateur imbriqué {data:{current_page,data:[…]}} : dépiler les 2 niveaux.
+        const inner = Array.isArray(t) ? t : ((t as { data?: unknown }).data ?? []);
+        const arr = (Array.isArray(inner) ? inner : ((inner as { data?: unknown[] }).data ?? [])) as Array<{ id: number; date: string; description?: string | null; amount: string; type: string; project_id?: unknown }>;
         attachCandidates.value = arr.filter((x) => x.type === 'expense' && !x.project_id).slice(0, 50);
     } catch { attachCandidates.value = []; }
 }

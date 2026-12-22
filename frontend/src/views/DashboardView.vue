@@ -498,8 +498,10 @@ async function load() {
     savingsSummary.value = sav && typeof sav.this_month_total !== 'undefined' ? sav : null;
     const anParsed = val(anR, null) as { monthly_total?: number | string } | null;
     chargesMensuelles.value = anParsed && anParsed.monthly_total !== undefined ? Number(anParsed.monthly_total) : null;
-    const parsed = val(txR, []) as { data?: Tx[] } | Tx[];
-    txs.value = Array.isArray(parsed) ? parsed : (parsed.data ?? []);
+    // /transactions renvoie un paginateur IMBRIQUÉ {data:{current_page,data:[…]}} :
+    // asList() le dépile proprement — l'ancien code s'arrêtait à parsed.data (objet)
+    // et fixait donc tous les totaux mensuels à 0 (symptôme : revenus/dépenses vides).
+    txs.value = asList<Tx>(val(txR, []));
     budgets.value = asList<Budget>(val(budR, []));
     const catList = asList<{ id: string; name: string; icon?: string }>(val(catR, []));
     categoriesMap.value = Object.fromEntries(catList.map((c) => [c.id, c]));

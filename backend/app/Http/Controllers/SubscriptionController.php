@@ -321,8 +321,21 @@ class SubscriptionController extends Controller
                 ]);
                 $transactionId = $transaction->id;
             } else {
-                // Paiement hors compte bancaire (espèces, carte hors app) : log seul.
-                $transactionId = null;
+                // Paiement hors compte bancaire (espèces, carte hors app) : on enregistre
+                // quand même la dépense (sans écriture au journal pour l'instant) afin
+                // qu'elle apparaisse aux dépenses du mois de l'accueil. L'occurrence_id
+                // rattaché + le garde « déjà payée → 409 » empêchent tout doublon.
+                $transaction = $household->transactions()->create([
+                    'date' => $paidOn,
+                    'type' => 'expense',
+                    'amount' => $amount,
+                    'description' => $description,
+                    'status' => 'posted',
+                    'source' => 'subscription_occurrence',
+                    'occurrence_id' => $occurrence->id,
+                    'created_by' => Auth::id(),
+                ]);
+                $transactionId = $transaction->id;
             }
 
             $log = PaymentLog::create([
@@ -457,7 +470,7 @@ class SubscriptionController extends Controller
         abort_unless($subscription->household_id === $household->id, 403);
 
         // Atomicité : journalisation du paiement ET advancement du cycle ensemble.
-        $result = DB::transaction(function () use ($request, $subscription) {
+        $result = DB::transaction(function () use ($request, $household, $subscription) {
             $prevDue = $subscription->next_due_date?->format('Y-m-d');
             $next = $subscription->advanceNextDue();
 
@@ -482,6 +495,25 @@ class SubscriptionController extends Controller
                         'status' => RecurringOccurrence::STATUS_PAID,
                         'payment_log_id' => $log->id,
                     ]);
+
+                    // Anti-double comptabilisation : on rattache d'abord une transaction
+                    // bancaire existante correspondante ; sinon on enregistre la dépense
+                    // pour qu'elle apparaisse aux dépenses du mois de l'accueil.
+                    $match = $this->findMatchingTransaction($household, $occ);
+                    if ($match) {
+                        $match->update(['occurrence_id' => $occ->id]);
+                    } else {
+                        $household->transactions()->create([
+                            'date' => now()->format('Y-m-d'),
+                            'type' => 'expense',
+                            'amount' => (float) ($occ->amount ?? $subscription->amount),
+                            'description' => $request->input('note') ?: sprintf('Paiement — %s', $subscription->name),
+                            'status' => 'posted',
+                            'source' => 'mark_paid',
+                            'occurrence_id' => $occ->id,
+                            'created_by' => Auth::id(),
+                        ]);
+                    }
                 }
             }
 

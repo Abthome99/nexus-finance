@@ -31,6 +31,37 @@ export class ApiError extends Error {
     }
 }
 
+/** Requête binaire (exports XLSX/PDF…) — mêmes en-têtes d'auth que api(), renvoie un Blob. */
+export async function fetchBinary(path: string): Promise<Blob> {
+    const headers: Record<string, string> = { Accept: '*/*' };
+    const token = getToken();
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const hh = getHouseholdId();
+    if (hh) headers['X-Household-Id'] = hh;
+
+    const res = await fetch(`/api/v1/${path.replace(/^\//, '')}`, { headers });
+    if (res.status === 401) {
+        setToken(null);
+        throw new ApiError(401, 'Session expirée — reconnectez-vous.');
+    }
+    if (!res.ok) {
+        throw new ApiError(res.status, `Export indisponible (${res.status}).`);
+    }
+    return res.blob();
+}
+
+/** Déclenche le téléchargement d'un Blob avec un nom de fichier propre. */
+export function downloadBlob(blob: Blob, filename: string): void {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 3000);
+}
+
 /** Requête JSON générique — gère tableaux simples ou enveloppes {data:...}. */
 export async function api<T>(path: string, options: { method?: string; body?: unknown } = {}): Promise<T> {
     const isFormData = options.body instanceof FormData;

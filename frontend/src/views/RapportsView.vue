@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref } from 'vue';
-import { api, fmtEUR } from '../api/client';
+import { api, fmtEUR, fetchBinary, downloadBlob } from '../api/client';
 
 // ---------- Types du contrat API /reports/summary ----------
 type MonthlyPoint = { mois: string; revenus: number; depenses: number };
@@ -116,6 +116,22 @@ async function dessinerGraph() {
     }, true);
 }
 
+// ---------- Export XLSX / PDF côté serveur (données RÉELLES du foyer) ----------
+const fileExportBusy = ref<string | null>(null);
+
+async function exporterFichier(format: 'xlsx' | 'pdf') {
+    fileExportBusy.value = format; error.value = '';
+    const { from, to } = rangeFor(preset.value);
+    try {
+        const blob = await fetchBinary(`exports/${format}?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`);
+        downloadBlob(blob, `rapport-nexus-finance_${from}_${to}.${format}`);
+    } catch (e) {
+        error.value = e instanceof Error ? e.message : 'Export impossible.';
+    } finally {
+        fileExportBusy.value = null;
+    }
+}
+
 // ---------- Export CSV côté navigateur (données réelles, zéro démo) ----------
 async function exporterCsv() {
     const { from, to } = rangeFor(preset.value);
@@ -185,6 +201,8 @@ onMounted(() => {
             <div class="ml-auto flex gap-2">
                 <button @click="charger()" :disabled="loading" class="rounded-lg bg-slate-100 px-3 py-1.5 text-sm font-medium text-slate-600 transition hover:bg-slate-200 disabled:opacity-50 dark:bg-slate-700 dark:text-slate-300">{{ loading ? 'Chargement…' : 'Actualiser' }}</button>
                 <button @click="exporterCsv()" :disabled="exportBusy || !data" class="rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white transition hover:bg-emerald-500 disabled:opacity-50">{{ exportBusy ? 'Export…' : 'Exporter en CSV' }}</button>
+                <button @click="exporterFichier('xlsx')" :disabled="fileExportBusy !== null || !data" class="rounded-lg bg-blue-600 px-3 py-1.5 text-sm font-medium text-white transition hover:bg-blue-700 disabled:opacity-50">{{ fileExportBusy === 'xlsx' ? 'Excel…' : '📊 Excel' }}</button>
+                <button @click="exporterFichier('pdf')" :disabled="fileExportBusy !== null || !data" class="rounded-lg bg-rose-600 px-3 py-1.5 text-sm font-medium text-white transition hover:bg-rose-700 disabled:opacity-50">{{ fileExportBusy === 'pdf' ? 'PDF…' : '📄 PDF' }}</button>
             </div>
         </div>
 

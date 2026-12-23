@@ -231,7 +231,7 @@ import type { Component } from 'vue';
 import {
     ArrowLeftRight, Bot, Building2, Calculator, ChartPie, ChevronDown, FileText,
     FolderKanban, Home, Landmark, PanelLeftClose, PanelLeftOpen, PiggyBank,
-    Repeat, Settings, Telescope, TrendingUp, Users, Wallet, Zap,
+    Repeat, Settings, Telescope, TrendingUp, Upload, Users, Wallet, Zap,
 } from 'lucide-vue-next';
 
 const activeCls = 'bg-gradient-to-r from-blue-600/40 to-cyan-500/25 text-white shadow-[0_0_22px_rgba(56,189,248,.3)] ring-1 ring-inset ring-cyan-400/40';
@@ -245,6 +245,7 @@ const navSections: NavSection[] = [
     { id: 'gestion', label: 'Gestion financière', items: [
         { name: 'accounts', title: 'Mes comptes', icon: Wallet },
         { name: 'transactions', title: 'Transactions', icon: ArrowLeftRight },
+        { name: 'imports', title: 'Imports', icon: Upload },
         { name: 'module9.dashboard', title: 'Charges récurrentes', icon: Repeat, kind: 'group' },
         { name: 'budgets', title: 'Budgets', icon: ChartPie },
         { name: 'savings', title: 'Épargne', icon: PiggyBank },

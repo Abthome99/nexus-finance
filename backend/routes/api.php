@@ -162,6 +162,12 @@ Route::prefix('v1')->group(function () {
 
         // --- Imports, exports et rapports ---
         Route::post('/imports/transactions', [App\Http\Controllers\ImportController::class, 'store']);
+
+        // --- Imports bancaires PDF (§21 addendum) : dépôt + file de validation humaine ---
+        Route::get('/imports', [App\Http\Controllers\BankImportController::class, 'index']);
+        Route::post('/imports/pdf', [App\Http\Controllers\BankImportController::class, 'uploadPdf']);
+        Route::get('/imports/{file}/items', [App\Http\Controllers\BankImportController::class, 'items']);
+        Route::post('/imports/items/{item}/decision', [App\Http\Controllers\BankImportController::class, 'decide']);
         Route::get('/exports/{format}', [App\Http\Controllers\ExportController::class, 'show'])
             ->whereIn('format', ['csv', 'xlsx', 'pdf']);
     });

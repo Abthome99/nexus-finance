@@ -1,0 +1,189 @@
+<template>
+    <div class="mx-auto max-w-6xl space-y-6">
+        <header>
+            <h1 class="text-2xl font-bold text-slate-900 dark:text-white">Imports bancaires</h1>
+            <p class="text-sm text-slate-500 dark:text-slate-400">Relevés PDF déposés et extraits 100 % localement (aucun envoi cloud) — chaque opération est validée par vous avant d'entrer au journal.</p>
+        </header>
+
+        <!-- Dépôt d'un relevé -->
+        <section class="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800">
+            <div class="grid gap-4 sm:grid-cols-2">
+                <label class="block">
+                    <span class="mb-1 block text-xs font-medium text-slate-500">Compte destination *</span>
+                    <select v-model="accountId" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900">
+                        <option value="">— Sélectionner un compte —</option>
+                        <option v-for="a in accounts" :key="a.id" :value="a.id">{{ a.name }} ({{ a.currency ?? 'EUR' }})</option>
+                    </select>
+                </label>
+                <label class="block">
+                    <span class="mb-1 block text-xs font-medium text-slate-500">Relevé PDF * (max 20 Mo)</span>
+                    <input type="file" accept="application/pdf,.pdf" @change="onFileChange" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900">
+                </label>
+            </div>
+            <button @click="upload" :disabled="busy || !file || !accountId" class="mt-4 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-50">
+                {{ busy ? 'Extraction en cours…' : 'Importer le relevé' }}
+            </button>
+        </section>
+
+        <!-- Historique des imports -->
+        <section v-if="imports.length" class="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800">
+            <h2 class="mb-3 text-sm font-semibold text-slate-700 dark:text-slate-200">Relevés importés</h2>
+            <ul class="divide-y divide-slate-100 dark:divide-slate-700">
+                <li v-for="imp in imports" :key="imp.id" class="flex flex-wrap items-center justify-between gap-3 py-3">
+                    <div>
+                        <p class="text-sm font-medium text-slate-800 dark:text-slate-100">{{ imp.filename }}</p>
+                        <p class="text-xs text-slate-400">{{ (imp.created_at ?? '').slice(0, 16) }} · {{ imp.items_total }} ligne(s) détectée(s)</p>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <span class="rounded-full px-2.5 py-0.5 text-[11px] font-bold" :class="statusClass(imp.status)">{{ statusLabel(imp.status) }}</span>
+                        <span class="text-xs text-slate-500">✓ {{ imp.items_accepted }} · ✕ {{ imp.items_rejected }}</span>
+                        <button @click="openFile(imp.id, imp.filename)" class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 dark:border-slate-600 dark:text-slate-300">File de validation</button>
+                    </div>
+                </li>
+            </ul>
+        </section>
+        <p v-else-if="!busy" class="rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-400 dark:border-slate-600">Aucun relevé importé pour l'instant.</p>
+
+        <!-- File de validation -->
+        <section v-if="selectedImport" class="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800">
+            <div class="mb-4 flex items-center justify-between">
+                <h2 class="text-sm font-semibold text-slate-700 dark:text-slate-200">File de validation — {{ selectedName }}</h2>
+                <button @click="closeFile" class="rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-500 transition hover:bg-slate-100 dark:hover:bg-slate-700">Fermer</button>
+            </div>
+            <p v-if="!items.length" class="py-4 text-center text-sm text-slate-400">Aucune opération détectée dans ce relevé.</p>
+            <ul v-else class="divide-y divide-slate-100 dark:divide-slate-700">
+                <li v-for="it in items" :key="it.id" class="py-3">
+                    <div class="flex flex-wrap items-center gap-3">
+                        <span class="w-8 shrink-0 text-right text-xs font-bold text-slate-400">#{{ it.row_index }}</span>
+                        <span class="shrink-0 rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600 dark:bg-slate-700 dark:text-slate-300">{{ it.parsed_date ?? 'date ⚠' }}</span>
+                        <span class="min-w-0 flex-1 truncate text-sm text-slate-800 dark:text-slate-100" :title="it.raw_line">{{ it.description ?? '— libellé non identifié —' }}</span>
+                        <span class="shrink-0 text-sm font-bold" :class="(Number(it.amount) || 0) < 0 ? 'text-rose-600' : 'text-emerald-600'">{{ fmtSigned(it.amount) }}</span>
+                        <span v-if="it.is_duplicate" class="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-700 dark:bg-amber-900/40">⚠ Doublon</span>
+                        <template v-if="it.decision === 'pending'">
+                            <select v-model="categoryChoices[it.id]" class="shrink-0 rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs dark:border-slate-600 dark:bg-slate-900">
+                                <option :value="null">Catégorie…</option>
+                                <option v-for="c in categories" :key="c.id" :value="c.id">{{ c.name }}</option>
+                            </select>
+                            <button @click="decide(it, 'accepted')" :disabled="!!it.is_duplicate || busyItem === it.id" class="shrink-0 rounded-lg bg-emerald-600 px-3 py-1 text-xs font-bold text-white transition hover:bg-emerald-700 disabled:opacity-40">✓ Accepter</button>
+                            <button @click="decide(it, 'rejected')" :disabled="busyItem === it.id" class="shrink-0 rounded-lg bg-slate-200 px-3 py-1 text-xs font-semibold text-slate-700 transition hover:bg-slate-300 dark:bg-slate-600 dark:text-slate-200">✕ Ignorer</button>
+                        </template>
+                        <span v-else class="shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-bold" :class="it.decision === 'accepted' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40' : 'bg-slate-100 text-slate-500 dark:bg-slate-700'">{{ it.decision === 'accepted' ? '✓ Acceptée' : '✕ Ignorée' }}</span>
+                    </div>
+                </li>
+            </ul>
+        </section>
+
+        <p v-if="error" class="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-800 dark:bg-rose-900/20">{{ error }}</p>
+        <p v-else-if="success" class="rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-700 dark:border-emerald-800 dark:bg-emerald-900/20">{{ success }}</p>
+    </div>
+</template>
+
+<script setup lang="ts">
+import { onMounted, reactive, ref } from 'vue';
+import { api, fmtEUR } from '../api/client';
+
+interface AccountRow { id: string; name: string; currency?: string; }
+interface CategoryRow { id: string; name: string; }
+interface ImportRow { id: number; filename: string; created_at?: string; status: string; items_total: number; items_accepted: number; items_rejected: number; }
+interface ItemRow { id: number; row_index: number; raw_line: string; parsed_date: string | null; description: string | null; amount: string | null; is_duplicate: boolean; decision: string; }
+
+const accounts = ref<AccountRow[]>([]);
+const categories = ref<CategoryRow[]>([]);
+const imports = ref<ImportRow[]>([]);
+const items = ref<ItemRow[]>([]);
+const selectedImport = ref<number | null>(null);
+const selectedName = ref('');
+const categoryChoices = reactive<Record<number, string | null>>({});
+const accountId = ref('');
+const file = ref<File | null>(null);
+const busy = ref(false);
+const busyItem = ref<number | null>(null);
+const error = ref('');
+const success = ref('');
+
+function fmtSigned(amount: string | null): string {
+    if (amount === null) return '—';
+    const v = Number(amount);
+    return (v >= 0 ? '+' : '') + fmtEUR(Math.abs(v));
+}
+const statusClass = (s: string) => ({ pending: 'bg-amber-100 text-amber-700 dark:bg-amber-900/40', processed: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40', rejected: 'bg-slate-100 text-slate-500 dark:bg-slate-700', failed: 'bg-rose-100 text-rose-600' }[s] ?? 'bg-slate-100');
+const statusLabel = (s: string) => ({ pending: 'À valider', processed: 'Traité', rejected: 'Rejeté', failed: 'Échec' }[s] ?? s);
+
+function onFileChange(ev: Event) {
+    const t = ev.target as HTMLInputElement;
+    file.value = t.files && t.files.length ? t.files[0] : null;
+}
+
+async function load() {
+    try {
+        const [acc, cat, imp] = await Promise.all([
+            api<AccountRow[]>('/accounts'),
+            api<CategoryRow[]>('/categories'),
+            api<{ imports: ImportRow[] }>('/imports'),
+        ]);
+        accounts.value = Array.isArray(acc) ? acc : [];
+        categories.value = Array.isArray(cat) ? cat : [];
+        imports.value = imp.imports ?? [];
+    } catch (e) {
+        error.value = e instanceof Error ? e.message : 'Chargement impossible.';
+    }
+}
+
+async function upload() {
+    if (!file.value || !accountId.value) return;
+    busy.value = true; error.value = ''; success.value = '';
+    try {
+        const fd = new FormData();
+        fd.append('file', file.value);
+        fd.append('account_id', accountId.value);
+        const r = await api<{ import_id: number; items_detected: number; duplicates_flagged: number; message: string }>('/imports/pdf', { method: 'POST', body: fd });
+        success.value = `Relevé déposé : ${r.items_detected} opération(s) détectée(s), dont ${r.duplicates_flagged} doublon(s). Ouvrez la file de validation.`;
+        file.value = null;
+        const input = document.querySelector('input[type=file]') as HTMLInputElement | null;
+        if (input) input.value = '';
+        await load();
+        openFile(r.import_id, '');
+    } catch (e) {
+        error.value = e instanceof Error ? e.message : 'Import impossible.';
+    } finally {
+        busy.value = false;
+    }
+}
+
+async function openFile(id: number, name?: string) {
+    selectedImport.value = id;
+    selectedName.value = name || (imports.value.find((i) => i.id === id)?.filename ?? `Import #${id}`);
+    try {
+        const r = await api<{ items: ItemRow[] }>(`/imports/${id}/items`);
+        items.value = r.items ?? [];
+        for (const k of Object.keys(categoryChoices)) { delete categoryChoices[k as unknown as number]; }
+        for (const it of items.value) { categoryChoices[it.id] = null; }
+    } catch (e) {
+        error.value = e instanceof Error ? e.message : 'Chargement de la file impossible.';
+    }
+}
+
+function closeFile() { selectedImport.value = null; items.value = []; }
+
+async function decide(it: ItemRow, decision: 'accepted' | 'rejected') {
+    busyItem.value = it.id; error.value = '';
+    try {
+        const body: Record<string, unknown> = { decision };
+        if (decision === 'accepted') {
+            const chosen = categoryChoices[it.id] ?? null;
+            if (chosen) body.category_id = chosen;
+        }
+        await api(`/imports/items/${it.id}/decision`, { method: 'POST', body });
+        it.decision = decision;
+        success.value = decision === 'accepted' ? 'Opération acceptée et enregistrée au journal ✓' : 'Opération ignorée.';
+        // Rafraîchit la liste + compteurs du fichier.
+        await load();
+    } catch (e) {
+        error.value = e instanceof Error ? e.message : 'Décision impossible.';
+    } finally {
+        busyItem.value = null;
+    }
+}
+
+onMounted(load);
+</script>

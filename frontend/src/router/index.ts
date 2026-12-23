@@ -15,6 +15,7 @@ const routes: RouteRecordRaw[] = [
             { path: 'dashboard', name: 'dashboard', component: () => import('../views/DashboardView.vue'), meta: { title: 'Tableau de bord', icon: 'chart' } },
             { path: 'accounts', name: 'accounts', component: () => import('../views/AccountsView.vue'), meta: { title: 'Comptes', icon: 'wallet' } },
             { path: 'transactions', name: 'transactions', component: () => import('../views/TransactionsView.vue'), meta: { title: 'Transactions', icon: 'exchange' } },
+            { path: 'imports', name: 'imports', component: () => import('../views/ImportsView.vue'), meta: { title: 'Imports bancaires', icon: 'upload' } },
             { path: 'budgets', name: 'budgets', component: () => import('../views/BudgetsView.vue'), meta: { title: 'Budgets', icon: 'pie' } },
             // Module 9 — Charges fixes & abonnements : dashboard cockpit + page générale + 7 sous-pages.
             { path: 'subscriptions', redirect: { name: 'module9.dashboard' } },

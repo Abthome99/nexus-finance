@@ -9,7 +9,7 @@ class BankImportFile extends Model
     public const STATUSES = ['pending', 'processed', 'rejected', 'failed'];
 
     protected $fillable = [
-        'household_id', 'filename', 'source_type', 'account_id',
+        'household_id', 'filename', 'source_type', 'storage_path', 'account_id',
         'status', 'items_total', 'items_accepted', 'items_rejected', 'error_message',
     ];
 

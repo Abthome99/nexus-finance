@@ -168,6 +168,8 @@ Route::prefix('v1')->group(function () {
         Route::post('/imports/pdf', [App\Http\Controllers\BankImportController::class, 'uploadPdf']);
         Route::get('/imports/{file}/items', [App\Http\Controllers\BankImportController::class, 'items']);
         Route::post('/imports/items/{item}/decision', [App\Http\Controllers\BankImportController::class, 'decide']);
+        // Suppression d'un relevé : file de validation + écritures comptables liées + PDF physique.
+        Route::delete('/imports/{file}', [App\Http\Controllers\BankImportController::class, 'destroy']);
         Route::get('/exports/{format}', [App\Http\Controllers\ExportController::class, 'show'])
             ->whereIn('format', ['csv', 'xlsx', 'pdf']);
     });

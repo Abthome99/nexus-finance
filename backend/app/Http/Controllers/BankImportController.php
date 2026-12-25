@@ -65,6 +65,7 @@ class BankImportController extends Controller
                 'household_id' => $hid,
                 'filename' => mb_substr((string) $file->getClientOriginalName(), 0, 255),
                 'source_type' => 'pdf',
+                'storage_path' => $stored,
                 'account_id' => $account->id,
                 'status' => 'pending',
             ]);
@@ -112,6 +113,7 @@ class BankImportController extends Controller
                 'amount' => $i->amount !== null ? (string) $i->amount : null,
                 'balance' => $i->balance !== null ? (string) $i->balance : null,
                 'is_duplicate' => (bool) $i->is_duplicate,
+                'direction' => $i->direction,
                 'suggested_category_id' => $i->suggested_category_id,
                 'suggested_category_name' => $catNames[$i->suggested_category_id] ?? null,
                 'decision' => $i->decision,
@@ -130,6 +132,8 @@ class BankImportController extends Controller
         $data = $request->validate([
             'decision' => ['required', 'in:accepted,rejected'],
             'category_id' => ['nullable', 'uuid'],
+            // Bascule manuelle du sens (§21-4) — prioritaire sur la détection.
+            'direction' => ['nullable', 'in:income,expense'],
         ], [
             'decision.in' => 'Décision invalide (accepted ou rejected).',
         ]);
@@ -164,7 +168,9 @@ class BankImportController extends Controller
         }
 
         $amount = (float) $item->amount;
-        $type = $amount < 0 ? 'expense' : 'income';
+        // Sens effectif : choix explicite de l'utilisateur > sens détecté à l'import
+        // (delta de solde / mots-clés) > signe du montant (rétrocompat).
+        $type = $data['direction'] ?? ($item->direction ?? null) ?? (($amount < 0) ? 'expense' : 'income');
         $date = $item->parsed_date->toDateString();
         $description = (string) ($item->description ?? 'Import bancaire');
 
@@ -199,12 +205,90 @@ class BankImportController extends Controller
             $item->update([
                 'decision' => 'accepted',
                 'transaction_id' => (int) $tx->id,
+                'direction' => $type, // traçabilité du sens retenu
                 'reviewed_at' => now(),
             ]);
         });
 
         $this->refreshCounters((int) $file->id);
         return response()->json(['decision' => 'accepted', 'transaction_created' => true]);
+    }
+
+    /**
+     * Suppression d'un relevé : lignes de validation + écritures comptables liées
+     * (uniquement celles créées par cet import, via external_ref) + PDF physique.
+     * Rien n'est supprimé hors du périmètre strict de l'import.
+     */
+    public function destroy(Request $request, BankImportFile $file)
+    {
+        $hid = $this->resolveHousehold($request);
+        abort_unless((string) $file->household_id === $hid, 403, 'Relevé hors foyer.');
+
+        // Attributs lus AVANT la suppression (le modèle sera effacé par la suite).
+        $filename = (string) $file->filename;
+        $storagePath = $file->storage_path;
+
+        $result = DB::transaction(function () use ($file, $hid, $storagePath) {
+            // Opérations acceptées → transactions à dissocier (journalisation comprise).
+            $acceptedTxIds = BankImportItem::where('import_file_id', $file->id)
+                ->where('decision', 'accepted')
+                ->whereNotNull('transaction_id')
+                ->pluck('transaction_id')->all();
+
+            $removedTx = 0;
+            if ($acceptedTxIds !== []) {
+                // On ne supprime que les transactions issues de CET import (double garde :
+                // id + préfixe external_ref) — jamais une transaction saisie à la main.
+                $txs = \App\Models\Transaction::whereIn('id', $acceptedTxIds)
+                    ->where('household_id', $hid)
+                    ->where('source', 'pdf_import')
+                    ->where('external_ref', 'like', 'import:' . $file->id . ':%')
+                    ->get();
+
+                foreach ($txs as $tx) {
+                    $this->purgeJournalOf($tx);
+                    $tx->delete();
+                    $removedTx++;
+                }
+            }
+
+            $items = BankImportItem::where('import_file_id', $file->id)->count();
+            BankImportItem::where('import_file_id', $file->id)->get()->each(fn ($i) => $i->delete());
+            $file->delete(); // FK items cascadeOnDelete : filet de sécurité.
+
+            // Nettoyage du disque (au-delà de la base).
+            if ($storagePath) {
+                $absolute = storage_path('app/private/imports/' . $hid . '/' . basename($storagePath));
+                if (is_file($absolute)) { @unlink($absolute); }
+            }
+
+            return ['removed_transactions' => $removedTx, 'removed_items' => $items];
+        });
+
+        return response()->json([
+            'message' => sprintf(
+                'Relevé « %s » supprimé (%d opération(s), %d écriture(s) comptable(s) annulée(s)).',
+                $filename, $result['removed_items'], $result['removed_transactions']
+            ),
+        ]);
+    }
+
+    /**
+     * Dissocie une transaction de son journal : la ligne pointée par la transaction
+     * mène au journal (chaque acceptation d'import crée SON propre journal via
+     * TransactionService::record, donc mapping 1:1 — pas de partage possible).
+     */
+    private function purgeJournalOf(\App\Models\Transaction $tx): void
+    {
+        if ($tx->journal_line_id === null) { return; }
+
+        $line = \App\Models\JournalLine::find((string) $tx->journal_line_id);
+        if ($line === null) { return; }
+
+        $journalId = (int) $line->journal_id;
+        \App\Models\JournalLine::where('journal_id', $journalId)->delete();
+        \App\Models\Journal::where('id', $journalId)
+            ->where('household_id', $tx->household_id)->delete();
     }
 
     /** Compteurs du fichier + statut processed quand plus rien n'attend. */

@@ -38,6 +38,7 @@
                         <span class="rounded-full px-2.5 py-0.5 text-[11px] font-bold" :class="statusClass(imp.status)">{{ statusLabel(imp.status) }}</span>
                         <span class="text-xs text-slate-500">✓ {{ imp.items_accepted }} · ✕ {{ imp.items_rejected }}</span>
                         <button @click="openFile(imp.id, imp.filename)" class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 dark:border-slate-600 dark:text-slate-300">File de validation</button>
+                        <button @click="removeImport(imp)" :disabled="busyDelete === imp.id" title="Supprime le relevé, sa file de validation et les écritures comptables liées" class="rounded-lg border border-rose-200 px-3 py-1.5 text-xs font-semibold text-rose-600 transition hover:bg-rose-50 disabled:opacity-40 dark:border-rose-900/50 dark:text-rose-400 dark:hover:bg-rose-900/20">Supprimer</button>
                     </div>
                 </li>
             </ul>
@@ -58,6 +59,9 @@
                         <span class="shrink-0 rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600 dark:bg-slate-700 dark:text-slate-300">{{ it.parsed_date ?? 'date ⚠' }}</span>
                         <span class="min-w-0 flex-1 truncate text-sm text-slate-800 dark:text-slate-100" :title="it.raw_line">{{ it.description ?? '— libellé non identifié —' }}</span>
                         <span class="shrink-0 text-sm font-bold" :class="(Number(it.amount) || 0) < 0 ? 'text-rose-600' : 'text-emerald-600'">{{ fmtSigned(it.amount) }}</span>
+                        <span v-if="it.decision === 'pending' && !it.is_duplicate" @click="toggleDir(it)" class="shrink-0 cursor-pointer rounded-lg border px-2 py-0.5 text-[11px] font-bold transition hover:brightness-95" :class="dirClass(effectiveDir(it))" :title="'Sens détecté : ' + dirLabel(effectiveDir(it)) + ' — cliquer pour inverser'">{{ dirIcon(effectiveDir(it)) }} {{ dirLabel(effectiveDir(it)) }}</span>
+                        <span v-else-if="effectiveDir(it)" class="shrink-0 text-[11px] font-bold" :class="dirClass(effectiveDir(it))">{{ dirIcon(effectiveDir(it)) }} {{ dirLabel(effectiveDir(it)) }}</span>
+                        <span v-else class="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-500 dark:bg-slate-700">? Sens à préciser</span>
                         <span v-if="it.is_duplicate" class="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-700 dark:bg-amber-900/40">⚠ Doublon</span>
                         <template v-if="it.decision === 'pending'">
                             <select v-model="categoryChoices[it.id]" class="shrink-0 rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs dark:border-slate-600 dark:bg-slate-900">
@@ -85,7 +89,8 @@ import { api, fmtEUR } from '../api/client';
 interface AccountRow { id: string; name: string; currency?: string; }
 interface CategoryRow { id: string; name: string; }
 interface ImportRow { id: number; filename: string; created_at?: string; status: string; items_total: number; items_accepted: number; items_rejected: number; }
-interface ItemRow { id: number; row_index: number; raw_line: string; parsed_date: string | null; description: string | null; amount: string | null; is_duplicate: boolean; decision: string; }
+interface ItemRow { id: number; row_index: number; raw_line: string; parsed_date: string | null; description: string | null; amount: string | null; is_duplicate: boolean; direction?: string | null; decision: string; }
+type Dir = 'income' | 'expense';
 
 const accounts = ref<AccountRow[]>([]);
 const categories = ref<CategoryRow[]>([]);
@@ -98,6 +103,28 @@ const accountId = ref('');
 const file = ref<File | null>(null);
 const busy = ref(false);
 const busyItem = ref<number | null>(null);
+const busyDelete = ref<number | null>(null);
+const dirOverrides = ref<Record<number, Dir>>({});
+
+function effectiveDir(it: ItemRow): Dir | null {
+    const o = dirOverrides.value[it.id];
+    if (o) return o;
+    if (it.direction === 'income' || it.direction === 'expense') return it.direction;
+    if (it.amount !== null) return Number(it.amount) < 0 ? 'expense' : 'income';
+    return null;
+}
+
+function toggleDir(it: ItemRow) {
+    dirOverrides.value[it.id] = effectiveDir(it) === 'income' ? 'expense' : 'income';
+}
+
+const dirLabel = (d: Dir | null): string => d === 'income' ? 'Crédit' : d === 'expense' ? 'Débit' : 'à préciser';
+const dirIcon = (d: Dir | null): string => d === 'income' ? '↑' : d === 'expense' ? '↓' : '?';
+const dirClass = (d: Dir | null): string => d === 'income'
+    ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300'
+    : d === 'expense'
+        ? 'border-rose-200 bg-rose-50 text-rose-600 dark:border-rose-800 dark:bg-rose-900/30 dark:text-rose-300'
+        : 'border-slate-200 bg-slate-50 text-slate-500 dark:border-slate-600 dark:bg-slate-700';
 const error = ref('');
 const success = ref('');
 
@@ -172,6 +199,8 @@ async function decide(it: ItemRow, decision: 'accepted' | 'rejected') {
         if (decision === 'accepted') {
             const chosen = categoryChoices[it.id] ?? null;
             if (chosen) body.category_id = chosen;
+            const d = effectiveDir(it);
+            if (d) body.direction = d; // sens affiché/basculé par l'utilisateur fait foi
         }
         await api(`/imports/items/${it.id}/decision`, { method: 'POST', body });
         it.decision = decision;
@@ -182,6 +211,26 @@ async function decide(it: ItemRow, decision: 'accepted' | 'rejected') {
         error.value = e instanceof Error ? e.message : 'Décision impossible.';
     } finally {
         busyItem.value = null;
+    }
+}
+
+/** Suppression d'un relevé : confirm renforcé si des opérations ont déjà été validées. */
+async function removeImport(imp: ImportRow) {
+    const warned = imp.items_accepted > 0
+        ? `\n\n⚠ Attention : ${imp.items_accepted} opération(s) déjà acceptée(s) au journal seront aussi annulées (écritures comptables comprises).`
+        : '';
+    if (!window.confirm(`Supprimer le relevé « ${imp.filename} » ?${warned}`)) { return; }
+
+    busyDelete.value = imp.id; error.value = ''; success.value = '';
+    try {
+        const r = await api<{ message: string }>(`/imports/${imp.id}`, { method: 'DELETE' });
+        if (selectedImport.value === imp.id) { closeFile(); }
+        success.value = r.message ?? 'Relevé supprimé.';
+        await load();
+    } catch (e) {
+        error.value = e instanceof Error ? e.message : 'Suppression impossible.';
+    } finally {
+        busyDelete.value = null;
     }
 }
 

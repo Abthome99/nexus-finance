@@ -62,13 +62,19 @@
                         <span v-if="it.decision === 'pending' && !it.is_duplicate" @click="toggleDir(it)" class="shrink-0 cursor-pointer rounded-lg border px-2 py-0.5 text-[11px] font-bold transition hover:brightness-95" :class="dirClass(effectiveDir(it))" :title="'Sens détecté : ' + dirLabel(effectiveDir(it)) + ' — cliquer pour inverser'">{{ dirIcon(effectiveDir(it)) }} {{ dirLabel(effectiveDir(it)) }}</span>
                         <span v-else-if="effectiveDir(it)" class="shrink-0 text-[11px] font-bold" :class="dirClass(effectiveDir(it))">{{ dirIcon(effectiveDir(it)) }} {{ dirLabel(effectiveDir(it)) }}</span>
                         <span v-else class="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-500 dark:bg-slate-700">? Sens à préciser</span>
-                        <span v-if="it.is_duplicate" class="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-700 dark:bg-amber-900/40">⚠ Doublon</span>
+                        <span v-if="it.is_duplicate && it.decision !== 'pending'" class="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-700 dark:bg-amber-900/40">⚠ Doublon signalé</span>
                         <template v-if="it.decision === 'pending'">
+                            <!-- Alerte doublon : simple indication, jamais bloquante (§21-5 assoupli).
+                                 L'utilisateur décide lui-même entre « Conserver » et « Confirmer le doublon ». -->
+                            <span v-if="it.is_duplicate" class="shrink-0 rounded-lg bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-300" title="Opération similaire à une autre déjà présente : la décision vous appartient">⚠ Doublon probable — à votre discrétion</span>
                             <select v-model="categoryChoices[it.id]" class="shrink-0 rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs dark:border-slate-600 dark:bg-slate-900">
                                 <option :value="null">Catégorie…</option>
-                                <option v-for="c in categories" :key="c.id" :value="c.id">{{ c.name }}</option>
+                                <optgroup v-for="g in categoryGroups" :key="g.parent.id" :label="(g.parent.icon ? g.parent.icon + ' ' : '') + g.parent.name">
+                                    <option :value="g.parent.id">{{ g.parent.name }} (principal)</option>
+                                    <option v-for="c in g.children" :key="c.id" :value="c.id">{{ c.icon ? c.icon + ' ' : '' }}{{ c.name }}</option>
+                                </optgroup>
                             </select>
-                            <button @click="decide(it, 'accepted')" :disabled="!!it.is_duplicate || busyItem === it.id" class="shrink-0 rounded-lg bg-emerald-600 px-3 py-1 text-xs font-bold text-white transition hover:bg-emerald-700 disabled:opacity-40">✓ Accepter</button>
+                            <button @click="decide(it, 'accepted')" :disabled="busyItem === it.id" class="shrink-0 rounded-lg bg-emerald-600 px-3 py-1 text-xs font-bold text-white transition hover:bg-emerald-700 disabled:opacity-40">✓ {{ it.is_duplicate ? 'Conserver la transaction' : 'Accepter' }}</button>
                             <button @click="decide(it, 'rejected')" :disabled="busyItem === it.id" class="shrink-0 rounded-lg bg-slate-200 px-3 py-1 text-xs font-semibold text-slate-700 transition hover:bg-slate-300 dark:bg-slate-600 dark:text-slate-200">✕ Ignorer</button>
                         </template>
                         <span v-else class="shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-bold" :class="it.decision === 'accepted' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40' : 'bg-slate-100 text-slate-500 dark:bg-slate-700'">{{ it.decision === 'accepted' ? '✓ Acceptée' : '✕ Ignorée' }}</span>
@@ -83,11 +89,11 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue';
-import { api, fmtEUR } from '../api/client';
+import { computed, onMounted, reactive, ref } from 'vue';
+import { api, asList, fmtEUR } from '../api/client';
 
 interface AccountRow { id: string; name: string; currency?: string; }
-interface CategoryRow { id: string; name: string; }
+interface CategoryRow { id: string; name: string; icon?: string; parent_id?: string | null; }
 interface ImportRow { id: number; filename: string; created_at?: string; status: string; items_total: number; items_accepted: number; items_rejected: number; }
 interface ItemRow { id: number; row_index: number; raw_line: string; parsed_date: string | null; description: string | null; amount: string | null; is_duplicate: boolean; direction?: string | null; decision: string; }
 type Dir = 'income' | 'expense';
@@ -105,6 +111,23 @@ const busy = ref(false);
 const busyItem = ref<number | null>(null);
 const busyDelete = ref<number | null>(null);
 const dirOverrides = ref<Record<number, Dir>>({});
+
+/**
+ * Catégories organisées : parents (avec leurs sous-catégories) puis categories orphelines.
+ * Corrige aussi le bug « dropdown vide » : l'API /categories renvoie {data:[...]}.
+ */
+const categoryGroups = computed(() => {
+    const byId = new Map(categories.value.map((c) => [c.id, c]));
+    const parents = categories.value.filter((c) => !c.parent_id || !byId.has(c.parent_id ?? ''));
+    const groups = parents.map((p) => ({
+        parent: p,
+        children: categories.value.filter((c) => c.parent_id === p.id),
+    }));
+    // Catégories orphelines (parent supprimé ou inexistant) → affichées après.
+    const groupedIds = new Set(groups.flatMap((g) => [g.parent.id, ...g.children.map((c) => c.id)]));
+    const orphans = categories.value.filter((c) => !groupedIds.has(c.id));
+    return groups.concat(orphans.map((o) => ({ parent: o, children: [] as CategoryRow[] })));
+});
 
 function effectiveDir(it: ItemRow): Dir | null {
     const o = dirOverrides.value[it.id];
@@ -144,12 +167,12 @@ function onFileChange(ev: Event) {
 async function load() {
     try {
         const [acc, cat, imp] = await Promise.all([
-            api<AccountRow[]>('/accounts'),
-            api<CategoryRow[]>('/categories'),
+            api<unknown>('/accounts'),
+            api<unknown>('/categories'),
             api<{ imports: ImportRow[] }>('/imports'),
         ]);
-        accounts.value = Array.isArray(acc) ? acc : [];
-        categories.value = Array.isArray(cat) ? cat : [];
+        accounts.value = asList<AccountRow>(acc);
+        categories.value = asList<CategoryRow>(cat);
         imports.value = imp.imports ?? [];
     } catch (e) {
         error.value = e instanceof Error ? e.message : 'Chargement impossible.';
@@ -204,7 +227,10 @@ async function decide(it: ItemRow, decision: 'accepted' | 'rejected') {
         }
         await api(`/imports/items/${it.id}/decision`, { method: 'POST', body });
         it.decision = decision;
-        success.value = decision === 'accepted' ? 'Opération acceptée et enregistrée au journal ✓' : 'Opération ignorée.';
+        const dupNote = (it.is_duplicate && decision === 'accepted') ? ' (doublon confirmé par vous)' : '';
+        success.value = decision === 'accepted'
+            ? 'Opération acceptée et enregistrée au journal ✓' + dupNote
+            : 'Opération ignorée — aucun blocage automatique, votre décision prime.';
         // Rafraîchit la liste + compteurs du fichier.
         await load();
     } catch (e) {

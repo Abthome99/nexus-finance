@@ -31,11 +31,19 @@ class CategoryController extends Controller
         $household = $this->resolveHousehold($request);
 
         $data = $request->validate([
-            'name' => 'required|string|max:100',
-            'icon' => 'nullable|string|max:32',
-            'color' => 'nullable|string|max:16',
-            'parent_id' => 'nullable|uuid|exists:categories,id',
+            'name' => ['required', 'string', 'max:100'],
+            'icon' => ['nullable', 'string', 'max:32'],
+            'color' => ['nullable', 'string', 'max:16'],
+            'parent_id' => ['nullable', 'uuid'],
         ]);
+
+        // Un parent doit appartenir au même foyer (isolation stricte).
+        if (! empty($data['parent_id'])) {
+            abort_unless(
+                Category::where('id', $data['parent_id'])->where('household_id', $household->id)->exists(),
+                403, 'Catégorie parente hors foyer.'
+            );
+        }
 
         $category = $household->categories()->create($data);
 
@@ -47,10 +55,31 @@ class CategoryController extends Controller
         abort_unless($category->household_id === Auth::user()->memberships()->where('household_id', $category->household_id)->value('household_id'), 403);
 
         $data = $request->validate([
-            'name' => 'sometimes|required|string|max:100',
-            'icon' => 'nullable|string|max:32',
-            'color' => 'nullable|string|max:16',
+            'name' => ['sometimes', 'required', 'string', 'max:100'],
+            'icon' => ['nullable', 'string', 'max:32'],
+            'color' => ['nullable', 'string', 'max:16'],
+            'parent_id' => ['nullable', 'uuid'],
         ]);
+
+        // Garde anti-cycle : une catégorie ne peut pas devenir elle-même,
+        // ni l'un de ses propres descendants, son parent.
+        if (array_key_exists('parent_id', $data) && ! empty($data['parent_id'])) {
+            $parentId = (string) $data['parent_id'];
+            abort_unless(
+                Category::where('id', $parentId)->where('household_id', $category->household_id)->exists(),
+                403, 'Catégorie parente hors foyer.'
+            );
+            $descendantIds = collect([$parentId]);
+            do {
+                $before = $descendantIds->count();
+                $ids = Category::whereIn('parent_id', $descendantIds->all())->pluck('id')->all();
+                $descendantIds = $descendantIds->merge($ids)->unique();
+            } while ($descendantIds->count() > $before);
+
+            if ($descendantIds->contains((string) $category->id)) {
+                return response()->json(['message' => 'Modification impossible : cette catégorie est déjà parente de la destination choisie.'], 422);
+            }
+        }
 
         $category->update($data);
         return response()->json($category->fresh());
@@ -69,8 +98,107 @@ class CategoryController extends Controller
         return response()->noContent();
     }
 
+    /**
+     * Catalogue complet du foyer : catégories principales + sous-catégories.
+     * Règle d'idempotence : firstOrCreate sur (household_id, name) — ré-executable sans doublon.
+     * La hiérarchie est portée par parent_id ; les parents sont créés en premier.
+     */
+    public const DEFAULT_CATALOG = [
+        ['name' => 'Dépenses courantes', 'icon' => '🛒', 'color' => '#f97316', 'children' => [
+            ['name' => 'Alimentation et courses', 'icon' => '🍎'],
+            ['name' => 'Restaurants et cafés', 'icon' => '🍽️'],
+            ['name' => 'Logement et loyer', 'icon' => '🏠'],
+            ['name' => 'Électricité, gaz et eau', 'icon' => '⚡'],
+            ['name' => 'Téléphone et Internet', 'icon' => '📶'],
+            ['name' => 'Assurances', 'icon' => '🛡️'],
+            ['name' => 'Santé et pharmacie', 'icon' => '💊'],
+            ['name' => 'Habillement', 'icon' => '👕'],
+            ['name' => 'Beauté et soins personnels', 'icon' => '💄'],
+            ['name' => 'Loisirs et divertissements', 'icon' => '🎮'],
+            ['name' => 'Voyages et vacances', 'icon' => '✈️'],
+            ['name' => 'Transports et carburant', 'icon' => '⛽'],
+            ['name' => 'Automobile et entretien', 'icon' => '🚗'],
+            ['name' => 'Abonnements', 'icon' => '📺'],
+            ['name' => 'Éducation et formation', 'icon' => '🎓'],
+            ['name' => 'Enfants et famille', 'icon' => '👶'],
+            ['name' => 'Animaux', 'icon' => '🐾'],
+            ['name' => 'Impôts et taxes', 'icon' => '🏛️'],
+            ['name' => 'Frais bancaires', 'icon' => '💳'],
+            ['name' => 'Dons et associations', 'icon' => '❤️'],
+            ['name' => 'Cadeaux', 'icon' => '🎁'],
+        ]],
+        ['name' => 'Revenus', 'icon' => '💰', 'color' => '#10b981', 'children' => [
+            ['name' => 'Salaire', 'icon' => '💼'],
+            ['name' => 'Primes et bonus', 'icon' => '🎯'],
+            ['name' => 'Revenus indépendants', 'icon' => '🧾'],
+            ['name' => 'Revenus professionnels', 'icon' => '📈'],
+            ['name' => 'Loyers perçus', 'icon' => '🏢'],
+            ['name' => 'Dividendes', 'icon' => '📊'],
+            ['name' => 'Intérêts bancaires', 'icon' => '🏦'],
+            ['name' => 'Remboursements', 'icon' => '↩️'],
+            ['name' => 'Prestations et aides', 'icon' => '🤝'],
+            ['name' => 'Autres revenus', 'icon' => '➕'],
+        ]],
+        ['name' => 'Épargne et investissements', 'icon' => '🌱', 'color' => '#8b5cf6', 'children' => [
+            ['name' => 'Épargne', 'icon' => '💰'],
+            ['name' => 'Livret A et livrets réglementés', 'icon' => '🏦'],
+            ['name' => 'Assurance-vie', 'icon' => '🛡️'],
+            ['name' => 'PEA', 'icon' => '📈'],
+            ['name' => 'Compte-titres', 'icon' => '🗂️'],
+            ['name' => 'Actions', 'icon' => '📊'],
+            ['name' => 'ETF', 'icon' => '🧺'],
+            ['name' => 'Cryptomonnaies', 'icon' => '₿'],
+            ['name' => 'Immobilier', 'icon' => '🏠'],
+            ['name' => 'Investissements divers', 'icon' => '🔀'],
+        ]],
+        ['name' => 'Opérations financières', 'icon' => '🔄', 'color' => '#0ea5e9', 'children' => [
+            ['name' => 'Virements internes', 'icon' => '🔁'],
+            ['name' => 'Virements entrants', 'icon' => '⬇️'],
+            ['name' => 'Virements sortants', 'icon' => '⬆️'],
+            ['name' => 'Prélèvements', 'icon' => '📤'],
+            ['name' => 'Retraits d’espèces', 'icon' => '💵'],
+            ['name' => 'Dépôts d’espèces', 'icon' => '🪙'],
+            ['name' => 'Remboursements de crédits', 'icon' => '🏦'],
+            ['name' => 'Remboursements entre particuliers', 'icon' => '👥'],
+            ['name' => 'Régularisations', 'icon' => '⚖️'],
+            ['name' => 'Opérations exceptionnelles', 'icon' => '⚠️'],
+        ]],
+    ];
+
     /** Seed initial : catégories standard du foyer (prêtes à l'emploi). */
     public function seedDefaults(Request $request)
+    {
+        $household = $this->resolveHousehold($request);
+
+        // Catalogue hiérarchique complet.
+        foreach (self::DEFAULT_CATALOG as $parent) {
+            $cat = Category::firstOrCreate(
+                ['household_id' => $household->id, 'name' => $parent['name']],
+                $parent + ['is_system' => false]
+            );
+            foreach ($parent['children'] as $child) {
+                $childCat = Category::firstOrCreate(
+                    ['household_id' => $household->id, 'name' => $child['name']],
+                    [
+                        'icon' => $child['icon'],
+                        'color' => $parent['color'],
+                        'is_system' => false,
+                    ]
+                );
+                // Réconciliation : si la sous-catégorie existait déjà sans parent
+                // (seed legacy antérieur), on l'attache à sa famille — sans jamais
+                // écraser un rattachement fait exprès par l'utilisateur.
+                if ($childCat->parent_id === null) {
+                    $childCat->update(['parent_id' => $cat->id]);
+                }
+            }
+        }
+
+        return response()->json(['data' => $household->categories()->orderBy('name')->get()], 201);
+    }
+
+    /** Catalogue de dépenses historique (conservé pour compatibilité ; non utilisé par seedDefaults). */
+    public function legacyDefaults(Request $request)
     {
         $household = $this->resolveHousehold($request);
 

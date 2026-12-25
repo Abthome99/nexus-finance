@@ -140,6 +140,95 @@ class TransactionController extends Controller
     }
 
     /**
+     * Modification simple d'une transaction postée (catégorie, description, date).
+     * Ne touche pas aux écritures comptables : seule la ligne métier est mise à jour.
+     */
+    public function update(Request $request, \App\Models\Transaction $transaction)
+    {
+        $household = $this->resolveHousehold($request);
+        abort_unless($transaction->household_id === $household->id, 403);
+
+        $data = $request->validate([
+            'category_id' => ['nullable', 'uuid'],
+            'description' => ['sometimes', 'string', 'max:255'],
+            'date'        => ['sometimes', 'date'],
+        ]);
+
+        if (! empty($data['category_id'])) {
+            abort_unless(
+                Category::where('id', $data['category_id'])->where('household_id', $household->id)->exists(),
+                403, 'Catégorie hors foyer.'
+            );
+        }
+
+        $transaction->update(array_filter($data, fn ($v) => $v !== null && $v !== ''));
+        return response()->json($transaction->fresh());
+    }
+
+    /**
+     * Attribution groupée d'une catégorie à plusieurs transactions sélectionnées.
+     * categories nullables : category_id=null retire la catégorie.
+     */
+    public function bulkCategory(Request $request)
+    {
+        $household = $this->resolveHousehold($request);
+
+        $data = $request->validate([
+            'transaction_ids' => ['required', 'array', 'min:1', 'max:500'],
+            'transaction_ids.*' => ['integer'],
+            'category_id'     => ['nullable', 'uuid'],
+        ]);
+
+        if (! empty($data['category_id'])) {
+            abort_unless(
+                Category::where('id', $data['category_id'])->where('household_id', $household->id)->exists(),
+                403, 'Catégorie hors foyer.'
+            );
+        }
+
+        $query = \App\Models\Transaction::whereIn('id', $data['transaction_ids'])
+            ->where('household_id', $household->id);
+
+        $updated = $query->update(['category_id' => $data['category_id']]);
+
+        return response()->json(['updated' => (int) $updated, 'requested' => count($data['transaction_ids'])]);
+    }
+
+    /**
+     * Annulation groupée : même logique comptable que destroy() (audit préservé),
+     * exécutée en une seule transaction DB pour toutes les transactions sélectionnées.
+     */
+    public function bulkVoid(Request $request)
+    {
+        $household = $this->resolveHousehold($request);
+
+        $data = $request->validate([
+            'transaction_ids' => ['required', 'array', 'min:1', 'max:500'],
+            'transaction_ids.*' => ['integer'],
+        ]);
+
+        $voided = \Illuminate\Support\Facades\DB::transaction(function () use ($household, $data) {
+            $txs = \App\Models\Transaction::whereIn('id', $data['transaction_ids'])
+                ->where('household_id', $household->id)
+                ->where('status', '!=', 'voided')
+                ->get();
+
+            foreach ($txs as $t) {
+                $t->update(['status' => 'voided']);
+                if ($t->journal_line_id) {
+                    $line = \App\Models\JournalLine::find($t->journal_line_id);
+                    if ($line) {
+                        \App\Models\Journal::where('id', $line->journal_id)->update(['status' => 'voided']);
+                    }
+                }
+            }
+            return count($txs);
+        });
+
+        return response()->json(['voided' => (int) $voided, 'requested' => count($data['transaction_ids'])]);
+    }
+
+    /**
      * Annulation comptable (jamais de suppression dure) :
      * transaction status=voided + journal status=voided, dans une transaction DB.
      */

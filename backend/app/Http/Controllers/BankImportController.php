@@ -152,9 +152,10 @@ class BankImportController extends Controller
         if ($item->parsed_date === null || $item->amount === null) {
             return response()->json(['message' => 'Ligne non exploitable : date ou montant illisible.'], 422);
         }
-        if ((bool) $item->is_duplicate) {
-            return response()->json(['message' => 'Opération déjà présente — doublon bloqué (§21-5).'], 409);
-        }
+        // §21-5 (assoupli le 25/12/2026) : les doublons ne sont PLUS bloqués automatiquement.
+        // L'indicateur is_duplicate reste une simple alerte visuelle ; la décision appartient
+        // toujours à l'utilisateur, qui peut accepter une opération jugée similaire à une autre.
+        $duplicateAcknowledged = (bool) $item->is_duplicate;
 
         $file = $item->file;
         $household = \App\Models\Household::findOrFail($hid);
@@ -211,7 +212,13 @@ class BankImportController extends Controller
         });
 
         $this->refreshCounters((int) $file->id);
-        return response()->json(['decision' => 'accepted', 'transaction_created' => true]);
+        return response()->json([
+            'decision' => 'accepted',
+            'transaction_created' => true,
+            // Traçabilité : l'opération était-elle signalée comme similaire à une autre ?
+            // (simple alerte — jamais bloquante, décision laissée à l'utilisateur)
+            'flagged_as_duplicate' => $duplicateAcknowledged,
+        ]);
     }
 
     /**

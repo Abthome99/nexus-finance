@@ -37,6 +37,10 @@ Route::prefix('v1')->group(function () {
         Route::get('/transactions', [App\Http\Controllers\TransactionController::class, 'index']);
         Route::post('/transactions', [App\Http\Controllers\TransactionController::class, 'store']);
         Route::delete('/transactions/{transaction}', [App\Http\Controllers\TransactionController::class, 'destroy']);
+        Route::put('/transactions/{transaction}', [App\Http\Controllers\TransactionController::class, 'update']);
+        // Opérations groupées (sélection multiple côté client).
+        Route::post('/transactions/bulk/category', [App\Http\Controllers\TransactionController::class, 'bulkCategory']);
+        Route::post('/transactions/bulk/void', [App\Http\Controllers\TransactionController::class, 'bulkVoid']);
 
         // --- Budgets & enveloppes ---
         Route::apiResource('budgets', App\Http\Controllers\BudgetController::class);

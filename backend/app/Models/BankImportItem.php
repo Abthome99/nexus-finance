@@ -10,7 +10,7 @@ class BankImportItem extends Model
 
     protected $fillable = [
         'import_file_id', 'row_index', 'raw_line', 'parsed_date', 'description',
-        'amount', 'balance', 'dedupe_key', 'is_duplicate',
+        'amount', 'balance', 'dedupe_key', 'is_duplicate', 'direction',
         'suggested_category_id', 'decision', 'transaction_id', 'reviewed_at',
     ];
 

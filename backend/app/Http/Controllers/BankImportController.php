@@ -60,7 +60,7 @@ class BankImportController extends Controller
             return response()->json(['message' => 'Import impossible : ' . $e->getMessage()], 503);
         }
 
-        $summary = DB::transaction(function () use ($hid, $file, $account, $parsed) {
+        $summary = DB::transaction(function () use ($hid, $file, $account, $parsed, $stored) {
             $importFile = BankImportFile::create([
                 'household_id' => $hid,
                 'filename' => mb_substr((string) $file->getClientOriginalName(), 0, 255),

@@ -57,13 +57,10 @@
                     </select>
                 </label>
 
-                <!-- Catégorie (dépense uniquement) -->
+                <!-- Catégorie (dépense uniquement) : liste PLATE avec recherche intégrée dans le menu -->
                 <label v-if="form.type === 'expense'" class="block">
                     <span class="mb-1 block text-sm font-medium text-slate-600">Catégorie</span>
-                    <select v-model="form.category_id" class="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800">
-                        <option value="">— Aucune —</option>
-                        <option v-for="c in categories" :key="c.id" :value="c.id">{{ c.icon ? c.icon + ' ' : '' }}{{ c.name }}</option>
-                    </select>
+                    <CategorySelect v-model="form.category_id" :categories="categories" allow-none placeholder="— Aucune —" />
                 </label>
             </div>
             <button type="submit" class="mt-4 rounded-lg bg-indigo-600 px-6 py-2.5 text-sm font-bold text-white hover:bg-indigo-700">Enregistrer</button>
@@ -74,14 +71,8 @@
             <span class="text-sm font-bold text-indigo-700 dark:text-indigo-300">{{ selectedIds.size }} transaction(s) sélectionnée(s)</span>
             <button @click="clearSelection" class="rounded-lg px-2 py-1 text-xs font-semibold text-slate-500 hover:bg-white/60 dark:hover:bg-slate-800">Tout désélectionner</button>
             <div class="flex flex-1 flex-wrap items-center justify-end gap-2">
-                <!-- Attribution groupée d'une catégorie -->
-                <select v-model="bulkCategory" class="rounded-lg border border-indigo-200 bg-white px-3 py-2 text-sm dark:border-indigo-800 dark:bg-slate-900">
-                    <option value="">— Catégorie à attribuer —</option>
-                    <optgroup v-for="g in categoryGroups" :key="g.parent.id" :label="(g.parent.icon ? g.parent.icon + ' ' : '') + g.parent.name">
-                        <option :value="g.parent.id">{{ g.parent.name }}</option>
-                        <option v-for="c in g.children" :key="c.id" :value="c.id">&nbsp;&nbsp;{{ c.name }}</option>
-                    </optgroup>
-                </select>
+                <!-- Attribution groupée d'une catégorie : liste PLATE avec recherche intégrée -->
+                <CategorySelect v-model="bulkCategory" :categories="categories" placeholder="— Catégorie à attribuer —" />
                 <button @click="applyBulkCategory" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-bold text-white hover:bg-indigo-700 disabled:opacity-50" :disabled="busyBulk">✓ Attribuer la catégorie</button>
                 <button @click="applyBulkVoid" class="rounded-lg border border-rose-300 bg-white px-4 py-2 text-sm font-bold text-rose-600 hover:bg-rose-50 dark:bg-slate-900 dark:border-rose-800 dark:text-rose-400" :disabled="busyBulk">✕ Annuler la sélection</button>
             </div>
@@ -126,12 +117,13 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue';
+import CategorySelect from '../components/CategorySelect.vue';
 import { api, asList, fmtEUR } from '../api/client';
 import { useAuthStore } from '../stores/auth';
 
 interface Account { id: string; name: string; balance: number | string; }
 interface Tx { id: number; date: string; type: string; amount: string; description?: string; category_id?: string | null; status?: string; }
-interface Category { id: string; name: string; icon?: string; parent_id?: string | null; }
+interface Category { id: string; name: string; icon?: string; }
 
 const auth = useAuthStore();
 const txs = ref<Tx[]>([]); const accounts = ref<Account[]>([]); const categories = ref<Category[]>([]);
@@ -139,19 +131,9 @@ const showForm = ref(false); const error = ref('');
 
 // --- Sélection multiple + actions groupées ---------------------------------
 const selectedIds = ref(new Set<number>());
-const bulkCategory = ref('');
+const bulkCategory = ref<string | null>(null);
 const busyBulk = ref(false);
 const successMsg = ref('');
-
-/** Catégories groupées par parent pour les dropdowns (optgroup). */
-const categoryGroups = computed(() => {
-    const byId = new Map(categories.value.map((c) => [c.id, c]));
-    const parents = categories.value.filter((c) => !c.parent_id || !byId.has(c.parent_id ?? ''));
-    const groups = parents.map((p) => ({ parent: p, children: categories.value.filter((c) => c.parent_id === p.id) }));
-    const groupedIds = new Set(groups.flatMap((g) => [g.parent.id, ...g.children.map((c) => c.id)]));
-    const orphans = categories.value.filter((c) => !groupedIds.has(c.id));
-    return groups.concat(orphans.map((o) => ({ parent: o, children: [] as Category[] })));
-});
 
 const allSelected = computed(() => txs.value.length > 0 && txs.value.every((t) => t.status !== 'voided' && selectedIds.value.has(t.id)));
 
@@ -160,7 +142,7 @@ function toggleAll() {
     selectedIds.value = new Set(txs.value.filter((t) => t.status !== 'voided').map((t) => t.id));
 }
 
-function clearSelection() { selectedIds.value.clear(); bulkCategory.value = ''; }
+function clearSelection() { selectedIds.value.clear(); bulkCategory.value = null; }
 
 /** Bascule individuelle d'une ligne (Set immuable-friendly : recopie + mutation). */
 function toggleSelect(id: number) {
@@ -171,7 +153,7 @@ function toggleSelect(id: number) {
 const today = new Date().toISOString().slice(0, 10);
 const filters = reactive({ type: '' });
 
-const form = reactive({ type: 'expense', date: today, amount: '', description: '', account_from_id: '', account_to_id: '', category_id: '' });
+const form = reactive({ type: 'expense', date: today, amount: '', description: '', account_from_id: '', account_to_id: '', category_id: null as string | null });
 
 const needsFrom = computed(() => ['expense', 'transfer', 'refund'].includes(form.type));
 const needsTo = computed(() => ['income', 'transfer'].includes(form.type));

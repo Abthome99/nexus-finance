@@ -67,13 +67,8 @@
                             <!-- Alerte doublon : simple indication, jamais bloquante (§21-5 assoupli).
                                  L'utilisateur décide lui-même entre « Conserver » et « Confirmer le doublon ». -->
                             <span v-if="it.is_duplicate" class="shrink-0 rounded-lg bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-300" title="Opération similaire à une autre déjà présente : la décision vous appartient">⚠ Doublon probable — à votre discrétion</span>
-                            <select v-model="categoryChoices[it.id]" class="shrink-0 rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs dark:border-slate-600 dark:bg-slate-900">
-                                <option :value="null">Catégorie…</option>
-                                <optgroup v-for="g in categoryGroups" :key="g.parent.id" :label="(g.parent.icon ? g.parent.icon + ' ' : '') + g.parent.name">
-                                    <option :value="g.parent.id">{{ g.parent.name }} (principal)</option>
-                                    <option v-for="c in g.children" :key="c.id" :value="c.id">{{ c.icon ? c.icon + ' ' : '' }}{{ c.name }}</option>
-                                </optgroup>
-                            </select>
+                            <!-- Catégories PLATES avec recherche intégrée dans le menu (aucune sous-catégorie, aucun « principal »). -->
+                            <CategorySelect v-model="categoryChoices[it.id]" :categories="categories" compact allow-none placeholder="Catégorie…" class="shrink-0" />
                             <button @click="decide(it, 'accepted')" :disabled="busyItem === it.id" class="shrink-0 rounded-lg bg-emerald-600 px-3 py-1 text-xs font-bold text-white transition hover:bg-emerald-700 disabled:opacity-40">✓ {{ it.is_duplicate ? 'Conserver la transaction' : 'Accepter' }}</button>
                             <button @click="decide(it, 'rejected')" :disabled="busyItem === it.id" class="shrink-0 rounded-lg bg-slate-200 px-3 py-1 text-xs font-semibold text-slate-700 transition hover:bg-slate-300 dark:bg-slate-600 dark:text-slate-200">✕ Ignorer</button>
                         </template>
@@ -89,11 +84,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue';
+import { onMounted, reactive, ref } from 'vue';
+import CategorySelect from '../components/CategorySelect.vue';
 import { api, asList, fmtEUR } from '../api/client';
 
 interface AccountRow { id: string; name: string; currency?: string; }
-interface CategoryRow { id: string; name: string; icon?: string; parent_id?: string | null; }
+interface CategoryRow { id: string; name: string; icon?: string; }
 interface ImportRow { id: number; filename: string; created_at?: string; status: string; items_total: number; items_accepted: number; items_rejected: number; }
 interface ItemRow { id: number; row_index: number; raw_line: string; parsed_date: string | null; description: string | null; amount: string | null; is_duplicate: boolean; direction?: string | null; decision: string; }
 type Dir = 'income' | 'expense';
@@ -111,23 +107,6 @@ const busy = ref(false);
 const busyItem = ref<number | null>(null);
 const busyDelete = ref<number | null>(null);
 const dirOverrides = ref<Record<number, Dir>>({});
-
-/**
- * Catégories organisées : parents (avec leurs sous-catégories) puis categories orphelines.
- * Corrige aussi le bug « dropdown vide » : l'API /categories renvoie {data:[...]}.
- */
-const categoryGroups = computed(() => {
-    const byId = new Map(categories.value.map((c) => [c.id, c]));
-    const parents = categories.value.filter((c) => !c.parent_id || !byId.has(c.parent_id ?? ''));
-    const groups = parents.map((p) => ({
-        parent: p,
-        children: categories.value.filter((c) => c.parent_id === p.id),
-    }));
-    // Catégories orphelines (parent supprimé ou inexistant) → affichées après.
-    const groupedIds = new Set(groups.flatMap((g) => [g.parent.id, ...g.children.map((c) => c.id)]));
-    const orphans = categories.value.filter((c) => !groupedIds.has(c.id));
-    return groups.concat(orphans.map((o) => ({ parent: o, children: [] as CategoryRow[] })));
-});
 
 function effectiveDir(it: ItemRow): Dir | null {
     const o = dirOverrides.value[it.id];

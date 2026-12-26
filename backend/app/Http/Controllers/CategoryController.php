@@ -34,16 +34,11 @@ class CategoryController extends Controller
             'name' => ['required', 'string', 'max:100'],
             'icon' => ['nullable', 'string', 'max:32'],
             'color' => ['nullable', 'string', 'max:16'],
-            'parent_id' => ['nullable', 'uuid'],
         ]);
 
-        // Un parent doit appartenir au même foyer (isolation stricte).
-        if (! empty($data['parent_id'])) {
-            abort_unless(
-                Category::where('id', $data['parent_id'])->where('household_id', $household->id)->exists(),
-                403, 'Catégorie parente hors foyer.'
-            );
-        }
+        // Catégories PLATES : aucune notion de sous-catégorie (demande utilisateur du 25/12/2026).
+        // parent_id est volontairement ignoré même s'il est envoyé.
+        unset($data['parent_id']);
 
         $category = $household->categories()->create($data);
 
@@ -58,28 +53,10 @@ class CategoryController extends Controller
             'name' => ['sometimes', 'required', 'string', 'max:100'],
             'icon' => ['nullable', 'string', 'max:32'],
             'color' => ['nullable', 'string', 'max:16'],
-            'parent_id' => ['nullable', 'uuid'],
         ]);
 
-        // Garde anti-cycle : une catégorie ne peut pas devenir elle-même,
-        // ni l'un de ses propres descendants, son parent.
-        if (array_key_exists('parent_id', $data) && ! empty($data['parent_id'])) {
-            $parentId = (string) $data['parent_id'];
-            abort_unless(
-                Category::where('id', $parentId)->where('household_id', $category->household_id)->exists(),
-                403, 'Catégorie parente hors foyer.'
-            );
-            $descendantIds = collect([$parentId]);
-            do {
-                $before = $descendantIds->count();
-                $ids = Category::whereIn('parent_id', $descendantIds->all())->pluck('id')->all();
-                $descendantIds = $descendantIds->merge($ids)->unique();
-            } while ($descendantIds->count() > $before);
-
-            if ($descendantIds->contains((string) $category->id)) {
-                return response()->json(['message' => 'Modification impossible : cette catégorie est déjà parente de la destination choisie.'], 422);
-            }
-        }
+        // Catégories PLATES : parent_id ignoré (aucune sous-catégorie).
+        unset($data['parent_id']);
 
         $category->update($data);
         return response()->json($category->fresh());
@@ -99,9 +76,10 @@ class CategoryController extends Controller
     }
 
     /**
-     * Catalogue complet du foyer : catégories principales + sous-catégories.
+     * Catalogue de référence du foyer (structure d'origine conservée pour lisibilité,
+     * mais SEMANTIQUEMENT PLAT : chaque entrée devient une catégorie indépendante).
      * Règle d'idempotence : firstOrCreate sur (household_id, name) — ré-executable sans doublon.
-     * La hiérarchie est portée par parent_id ; les parents sont créés en premier.
+     * Aucune notion de sous-catégorie ni de parent (demande utilisateur du 25/12/2026).
      */
     public const DEFAULT_CATALOG = [
         ['name' => 'Dépenses courantes', 'icon' => '🛒', 'color' => '#f97316', 'children' => [
@@ -170,27 +148,28 @@ class CategoryController extends Controller
     {
         $household = $this->resolveHousehold($request);
 
-        // Catalogue hiérarchique complet.
-        foreach (self::DEFAULT_CATALOG as $parent) {
-            $cat = Category::firstOrCreate(
-                ['household_id' => $household->id, 'name' => $parent['name']],
-                $parent + ['is_system' => false]
+        // Catalogue PLAT : chaque entrée (nom de famille compris) est une catégorie
+        // indépendante, sans aucun lien parent/enfant.
+        foreach (self::DEFAULT_CATALOG as $family) {
+            Category::firstOrCreate(
+                ['household_id' => $household->id, 'name' => $family['name']],
+                [
+                    'icon' => $family['icon'],
+                    'color' => $family['color'],
+                    'parent_id' => null,
+                    'is_system' => false,
+                ]
             );
-            foreach ($parent['children'] as $child) {
-                $childCat = Category::firstOrCreate(
+            foreach ($family['children'] as $child) {
+                Category::firstOrCreate(
                     ['household_id' => $household->id, 'name' => $child['name']],
                     [
                         'icon' => $child['icon'],
-                        'color' => $parent['color'],
+                        'color' => $family['color'],
+                        'parent_id' => null,
                         'is_system' => false,
                     ]
                 );
-                // Réconciliation : si la sous-catégorie existait déjà sans parent
-                // (seed legacy antérieur), on l'attache à sa famille — sans jamais
-                // écraser un rattachement fait exprès par l'utilisateur.
-                if ($childCat->parent_id === null) {
-                    $childCat->update(['parent_id' => $cat->id]);
-                }
             }
         }
 

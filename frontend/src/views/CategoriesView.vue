@@ -15,14 +15,8 @@
         </div>
 
         <form v-if="showForm" @submit.prevent="onCreate" class="rounded-2xl border border-indigo-200 bg-indigo-50/40 p-6 dark:border-indigo-900">
-            <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 <label class="block"><span class="mb-1 block text-sm font-medium text-slate-600">Nom *</span><input v-model="form.name" type="text" required placeholder="Alimentation et courses" class="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800"></label>
-                <label class="block"><span class="mb-1 block text-sm font-medium text-slate-600">Catégorie parente</span>
-                    <select v-model="form.parent_id" class="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800">
-                        <option value="">— Aucune (catégorie principale) —</option>
-                        <option v-for="p in parentChoices" :key="p.id" :value="p.id">{{ p.icon ? p.icon + ' ' : '' }}{{ p.name }}</option>
-                    </select>
-                </label>
                 <label class="block"><span class="mb-1 block text-sm font-medium text-slate-600">Icône (emoji)</span><input v-model="form.icon" type="text" maxlength="4" placeholder="🍎" class="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800"></label>
                 <label class="block"><span class="mb-1 block text-sm font-medium text-slate-600">Couleur</span><input v-model="form.color" type="color" value="#6366f1" class="h-10 w-full cursor-pointer rounded-lg border border-slate-200 p-1 dark:border-slate-700"></label>
             </div>
@@ -30,12 +24,11 @@
         </form>
 
         <section v-if="filtered.length" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <article v-for="c in filtered" :key="c.id" class="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-800" :class="{ 'opacity-95': c.parent_id }">
+            <article v-for="c in filtered" :key="c.id" class="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-800">
                 <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-lg" :style="{ backgroundColor: (c.color || '#6366f1') + '22', color: c.color || '#6366f1' }">{{ c.icon || '🏷️' }}</span>
                 <div class="min-w-0 flex-1">
                     <p class="truncate font-bold text-slate-900 dark:text-white">{{ c.name }}</p>
-                    <p v-if="parentName(c)" class="truncate text-[11px] text-slate-400">↳ {{ parentName(c) }}</p>
-                    <p v-else-if="c.is_system" class="text-[11px] text-slate-400">Système</p>
+                    <p v-if="c.is_system" class="text-[11px] text-slate-400">Système</p>
                 </div>
                 <button @click="startEdit(c)" class="rounded-lg p-1.5 text-slate-400 hover:bg-indigo-50 hover:text-indigo-600" title="Modifier">
                     <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m16.862 3.487 1.684 1.685a2.25 2.25 0 0 1 0 3.182L11.91 14.982a2.25 2.25 0 0 1-1.117.612l-2.442.495a.75.75 0 0 1-.873-.873l.495-2.442a2.25 2.25 0 0 1 .612-1.117l6.636-6.636Z" /></svg>
@@ -56,30 +49,20 @@
 import { computed, onMounted, reactive, ref } from 'vue';
 import { api, asList } from '../api/client';
 
-interface Category { id: string; name: string; icon?: string; color?: string; parent_id?: string | null; is_system?: boolean; }
+interface Category { id: string; name: string; icon?: string; color?: string; is_system?: boolean; }
 
 const categories = ref<Category[]>([]); const showForm = ref(false); const error = ref('');
 const successMsg = ref('');
 const search = ref('');
 const editingId = ref<string | null>(null);
-const form = reactive({ name: '', icon: '', color: '#6366f1', parent_id: '' });
+const form = reactive({ name: '', icon: '', color: '#6366f1' });
 
-/** Catégories modifiables comme parents (exclut soi-même et ses descendants). */
-const parentChoices = computed(() => categories.value.filter((c) => c.id !== editingId.value));
-
-/** Recherche instantanée : nom, icône ou nom du parent. */
+/** Catégories PLATES : recherche instantanée sur le nom uniquement. */
 const filtered = computed(() => {
     const q = search.value.trim().toLowerCase();
     if (!q) return categories.value;
-    const byId = new Map(categories.value.map((c) => [c.id, c]));
-    return categories.value.filter((c) => {
-        if (c.name.toLowerCase().includes(q)) return true;
-        if (c.parent_id && byId.get(c.parent_id)?.name.toLowerCase().includes(q)) return true;
-        return false;
-    });
+    return categories.value.filter((c) => c.name.toLowerCase().includes(q));
 });
-
-const parentName = (c: Category) => categories.value.find((p) => p.id === c.parent_id)?.name ?? '';
 
 async function load() {
     try { categories.value = asList<Category>(await api<unknown>('/categories')); }
@@ -98,7 +81,6 @@ async function onCreate() {
         name: form.name,
         icon: form.icon || undefined,
         color: form.color,
-        parent_id: form.parent_id || undefined,
     };
     try {
         if (editingId.value) {
@@ -119,14 +101,13 @@ function startEdit(c: Category) {
     form.name = c.name;
     form.icon = c.icon ?? '';
     form.color = c.color || '#6366f1';
-    form.parent_id = c.parent_id ?? '';
     showForm.value = true;
     error.value = ''; successMsg.value = '';
 }
 
 function resetForm() {
     editingId.value = null;
-    form.name = ''; form.icon = ''; form.color = '#6366f1'; form.parent_id = '';
+    form.name = ''; form.icon = ''; form.color = '#6366f1';
 }
 
 async function remove(c: Category) {

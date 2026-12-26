@@ -6,14 +6,16 @@
     <div class="relative" ref="rootRef">
         <button type="button" @click="toggleOpen"
                 :class="compact ? 'px-2 py-1 text-xs' : 'px-3 py-2.5 text-sm'"
-                class="flex w-full items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white text-left transition hover:border-indigo-300 dark:border-slate-600 dark:bg-slate-900">
+                class="flex w-full min-w-[170px] items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white text-left transition hover:border-indigo-300 dark:border-slate-600 dark:bg-slate-900">
             <span v-if="selected" class="truncate font-medium text-slate-800 dark:text-slate-100">{{ selected.icon ? selected.icon + ' ' : '' }}{{ selected.name }}</span>
             <span v-else class="truncate text-slate-400">{{ placeholder }}</span>
             <svg class="h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform" :class="{ 'rotate-180': open }" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6"/></svg>
         </button>
 
+        <!-- Largeur minimale du panneau : le menu reste toujours lisible même si le
+             bouton est écrasé par une rangée dense (sinon « Ali… » tronqué). -->
         <div v-if="open"
-             class="absolute z-50 mt-1 w-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900">
+             class="absolute z-50 mt-1 w-full min-w-[280px] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900">
             <!-- Recherche intégrée : tap pour filtrer par nom ou quelques lettres -->
             <div class="sticky top-0 border-b border-slate-100 p-2 dark:border-slate-800">
                 <input ref="searchInput" v-model="query" type="text"
@@ -40,7 +42,7 @@
                     class="flex cursor-pointer items-center gap-2 px-3 py-2 text-sm transition hover:bg-indigo-50 dark:hover:bg-slate-800"
                     :class="{ 'bg-indigo-50 font-semibold text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300': c.id === modelValue }">
                     <span class="shrink-0">{{ c.icon || '🏷️' }}</span>
-                    <span class="truncate">{{ c.name }}</span>
+                    <span class="min-w-0 flex-1 truncate" :title="c.name">{{ c.name }}</span>
                 </li>
 
                 <li v-if="filtered.length === 0" class="px-3 py-2 text-sm italic text-slate-400">

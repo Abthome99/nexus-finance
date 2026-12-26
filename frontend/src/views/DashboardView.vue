@@ -27,7 +27,12 @@
                 </div>
                 <div class="flex items-center gap-2">
                     <button @click="load" class="rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-xs font-semibold text-slate-200 backdrop-blur transition hover:border-cyan-400/40 hover:bg-cyan-500/15" :disabled="loading">⟳ {{ loading ? '…' : 'Rafraîchir' }}</button>
-                    <span class="rounded-xl border border-white/15 bg-white/10 px-3.5 py-2 text-xs font-semibold text-slate-200 backdrop-blur">📅 {{ monthLabel }} ▾</span>
+                    <!-- Sélecteur de mois FONCTIONNEL : les KPI « Revenus/Dépenses du mois » portent
+                         sur le mois choisi (par défaut : mois courant). Indispensable pour consulter
+                         un relevé importé d'un mois précédent sans confusion. -->
+                    <select v-model.number="monthOffset" class="rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-xs font-semibold text-slate-200 backdrop-blur transition hover:border-cyan-400/40 focus:outline-none [&>option]:text-slate-900">
+                        <option v-for="o in monthOptions" :key="o.value" :value="o.value">📅 {{ o.label }}{{ o.current ? ' (en cours)' : '' }}</option>
+                    </select>
                 </div>
             </div>
         </section>
@@ -254,7 +259,22 @@ const recur = ref<{ charges: { count: number; monthly_equivalent: number }; subs
 
 // ---------- dérivés ----------
 const firstName = computed(() => (auth.user?.name ?? 'vous').split(' ')[0]);
-const monthLabel = computed(() => new Date().toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }));
+
+// ---------- Sélecteur de mois (12 derniers, dont le courant) ----------
+const monthOffset = ref(0);
+const monthOptions = computed(() => {
+    const out: { value: number; label: string; current: boolean }[] = [];
+    for (let i = 0; i < 12; i++) {
+        const d = new Date();
+        d.setMonth(d.getMonth() - i);
+        out.push({
+            value: i,
+            label: d.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }),
+            current: i === 0,
+        });
+    }
+    return out;
+});
 
 const num = (v: unknown) => Number(v) || 0;
 const txAmount = (t: Tx) => num(t.amount);
@@ -349,8 +369,11 @@ const kpis = computed(() => {
         return sum + sign * Math.abs(Number(t.amount));
     }, 0);
     const balance = accounts.value.reduce((s, a) => s + num(a.balance), 0) + orphanNet;
-    const cur = sumInMonth(0);
-    const prev = sumInMonth(1);
+    // KPI sur le mois CHOISI via le sélecteur du header (0 = mois courant).
+    // Toutes les transactions (import PDF comme saisie manuelle) y sont comprises,
+    // publiées seulement — même origine, même calcul, aucune double comptation.
+    const cur = sumInMonth(monthOffset.value);
+    const prev = sumInMonth(monthOffset.value + 1);
     // Source de vérité : versements réels du module Épargne ; repli honnête sur le flux net
     // uniquement si l'endpoint n'a pas répondu (aucune donnée inventée par ailleurs).
     const savTotal = Number(savingsSummary.value?.this_month_total ?? NaN);

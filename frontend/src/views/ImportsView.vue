@@ -49,7 +49,14 @@
         <section v-if="selectedImport" class="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800">
             <div class="mb-4 flex items-center justify-between">
                 <h2 class="text-sm font-semibold text-slate-700 dark:text-slate-200">File de validation — {{ selectedName }}</h2>
-                <button @click="closeFile" class="rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-500 transition hover:bg-slate-100 dark:hover:bg-slate-700">Fermer</button>
+                <div class="flex items-center gap-2">
+                    <!-- Validation groupée : évite de cliquer 83 fois ; toujours avec confirmation explicite. -->
+                    <button v-if="pendingCount > 0" @click="acceptAllPending" :disabled="busyBulkFile"
+                            class="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-emerald-700 disabled:opacity-40">
+                        {{ busyBulkFile ? 'Validation…' : `✓ Tout valider (${pendingCount})` }}
+                    </button>
+                    <button @click="closeFile" class="rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-500 transition hover:bg-slate-100 dark:hover:bg-slate-700">Fermer</button>
+                </div>
             </div>
             <p v-if="!items.length" class="py-4 text-center text-sm text-slate-400">Aucune opération détectée dans ce relevé.</p>
             <ul v-else class="divide-y divide-slate-100 dark:divide-slate-700">
@@ -84,7 +91,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 import CategorySelect from '../components/CategorySelect.vue';
 import { api, asList, fmtEUR } from '../api/client';
 
@@ -193,6 +200,48 @@ async function openFile(id: number, name?: string) {
 }
 
 function closeFile() { selectedImport.value = null; items.value = []; }
+
+// ---------- Validation groupée (file entière) ----------
+const busyBulkFile = ref(false);
+const pendingCount = computed(() => items.value.filter((it) => it.decision === 'pending').length);
+
+async function reloadItems() {
+    if (!selectedImport.value) return;
+    try {
+        const r = await api<{ import: unknown; items: ItemRow[] }>(`/imports/${selectedImport.value}/items`);
+        items.value = r.items ?? [];
+    } catch { /* silencieux : le rechargement global suffit */ }
+}
+
+async function acceptAllPending() {
+    const pending = items.value.filter((it) => it.decision === 'pending');
+    if (!pending.length) return;
+    const dupCount = pending.filter((p) => p.is_duplicate).length;
+    const msg = dupCount > 0
+        ? `${pending.length} opération(s) en attente, dont ${dupCount} signalée(s) comme doublon probable.\nToutes seront enregistrées au journal (revenus/dépenses du mois). Confirmer ?`
+        : `${pending.length} opération(s) en attente.\nToutes seront enregistrées au journal (revenus/dépenses du mois). Confirmer ?`;
+    if (!window.confirm(msg)) return;
+
+    busyBulkFile.value = true; error.value = ''; success.value = '';
+    let ok = 0, ko = 0;
+    for (const it of pending) {
+        try {
+            const body: Record<string, unknown> = { decision: 'accepted' };
+            const chosen = categoryChoices[it.id] ?? null;
+            if (chosen) body.category_id = chosen;
+            const d = effectiveDir(it);
+            if (d) body.direction = d; // sens affiché/basculé par l'utilisateur fait foi
+            await api(`/imports/items/${it.id}/decision`, { method: 'POST', body });
+            it.decision = 'accepted';
+            ok++;
+        } catch { ko++; }
+    }
+    busyBulkFile.value = false;
+    success.value = `Validation groupée : ${ok} opération(s) acceptée(s) et comptabilisée(s)`
+        + (ko > 0 ? `, ${ko} échec(s) — à retraiter individuellement.` : '') + ' ✓';
+    await load();          // compteurs du relevé + historique
+    await reloadItems();   // file de validation à jour
+}
 
 async function decide(it: ItemRow, decision: 'accepted' | 'rejected') {
     busyItem.value = it.id; error.value = '';

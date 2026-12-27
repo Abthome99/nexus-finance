@@ -77,16 +77,14 @@
                 </div>
             </transition>
 
+            <!-- Pied de sidebar : identité du compte uniquement.
+                 Réorganisation du 27/12/2026 : le thème, les paramètres et la déconnexion
+                 vivent désormais dans le menu utilisateur en haut à droite (desktop ET mobile). -->
             <div class="border-t border-white/10 p-4">
-                <div class="mb-3 flex justify-end"><ThemeToggle /></div>
                 <template v-if="!collapsed">
                     <p class="truncate text-xs font-semibold text-white">{{ auth.user?.name ?? 'Compte' }}</p>
                     <p class="truncate text-[11px] text-slate-500">{{ auth.user?.email ?? '' }}</p>
                 </template>
-                <button @click="onLogout" class="mt-2 flex w-full items-center justify-center gap-2 rounded-lg bg-white/5 px-3 py-2 text-xs font-semibold text-slate-300 transition hover:bg-red-500/15 hover:text-red-300">
-                    <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6A2.25 2.25 0 0 0 5.25 5.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15m3 0-3 3m3-3-3-3m3 3H9" /></svg>
-                    Déconnexion
-                </button>
                 <p class="mt-3 pb-1 text-center text-[10px] font-semibold tracking-widest text-slate-600">NEXUS · v1.0</p>
             </div>
         </aside>
@@ -152,8 +150,19 @@
                         <span class="max-w-[140px] truncate text-sm font-semibold text-slate-200">{{ auth.user?.name ?? 'Compte' }}</span>
                         <svg class="h-3.5 w-3.5 text-slate-400 transition-transform" :class="profileOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6" /></svg>
                     </button>
-                    <div v-if="profileOpen" class="absolute right-0 top-full z-30 mt-2 w-56 rounded-2xl border border-white/15 bg-slate-950/85 p-2 shadow-[0_18px_46px_rgba(2,6,23,.6)] backdrop-blur-2xl">
-                        <p class="truncate px-3 py-1.5 text-xs text-slate-400">{{ auth.user?.email ?? '' }}</p>
+                    <div v-if="profileOpen" class="absolute right-0 top-full z-30 mt-2 w-64 rounded-2xl border border-white/15 bg-slate-950/85 p-2 shadow-[0_18px_46px_rgba(2,6,23,.6)] backdrop-blur-2xl">
+                        <p class="truncate px-3 py-1.5 text-xs font-semibold text-slate-300">{{ auth.user?.name ?? 'Compte' }}</p>
+                        <p class="truncate px-3 pb-1.5 text-[11px] text-slate-400">{{ auth.user?.email ?? '' }}</p>
+                        <div class="my-1 border-t border-white/10"></div>
+                        <!-- Paramètres du compte → page existante « Paramètres et alertes » (aucune fonctionnalité ajoutée ni supprimée). -->
+                        <button @click="goSettings" class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-semibold text-slate-200 transition hover:bg-cyan-500/15 hover:text-white">
+                            <Settings class="h-4 w-4 shrink-0 text-slate-400" /> Paramètres du compte
+                        </button>
+                        <!-- Sélecteur de thème : même composant unique (logique localStorage/DOM non dupliquée). -->
+                        <div class="rounded-lg px-3 py-2">
+                            <p class="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">Thème clair / sombre</p>
+                            <ThemeToggle />
+                        </div>
                         <div class="my-1 border-t border-white/10"></div>
                         <button @click="onLogout" class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-rose-300 transition hover:bg-rose-500/15">
                             ⎋ Déconnexion
@@ -161,13 +170,35 @@
                     </div>
                 </div>
             </div>
-            <!-- Barre mobile (petits écrans) : menu + titre page — verre givré -->
+            <!-- Barre mobile (petits écrans) : menu + titre page + avatar utilisateur — verre givré.
+                 Le thème a quitté la barre pour vivre dans le menu utilisateur (cohérence desktop/mobile). -->
             <header class="relative z-10 flex h-14 items-center gap-3 border-b border-white/10 bg-slate-950/45 px-4 backdrop-blur-xl lg:hidden">
-                <ThemeToggle />
                 <button @click="mobileOpen = !mobileOpen" class="rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800" aria-label="Menu">
                     <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24"><path stroke-linecap="round" d="M3.75 6.75h20.5M3.75 12h20.5M3.75 17.25h20.5" /></svg>
                 </button>
-                <p class="text-sm font-bold text-slate-800 dark:text-white">{{ route.meta.title ?? 'NEXUS Finance' }}</p>
+                <p class="min-w-0 flex-1 truncate text-sm font-bold text-slate-800 dark:text-white">{{ route.meta.title ?? 'NEXUS Finance' }}</p>
+                <div class="relative">
+                    <button @click="mobileUserOpen = !mobileUserOpen" aria-label="Menu utilisateur"
+                        class="grid h-9 w-9 place-items-center rounded-full bg-gradient-to-br from-cyan-500 to-violet-600 text-[11px] font-black text-white shadow-[0_0_12px_rgba(99,102,241,.5)] transition hover:brightness-110">
+                        {{ initials }}
+                    </button>
+                    <div v-if="mobileUserOpen" class="absolute right-0 top-full z-40 mt-2 w-64 rounded-2xl border border-white/15 bg-slate-950/85 p-2 shadow-[0_18px_46px_rgba(2,6,23,.7)] backdrop-blur-2xl">
+                        <p class="truncate px-3 py-1.5 text-xs font-semibold text-white">{{ auth.user?.name ?? 'Compte' }}</p>
+                        <p class="truncate px-3 pb-1.5 text-[11px] text-slate-400">{{ auth.user?.email ?? '' }}</p>
+                        <div class="my-1 border-t border-white/10"></div>
+                        <button @click="goSettings" class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-semibold text-slate-200 transition hover:bg-cyan-500/15 hover:text-white">
+                            <Settings class="h-4 w-4 shrink-0 text-slate-400" /> Paramètres du compte
+                        </button>
+                        <div class="rounded-lg px-3 py-2">
+                            <p class="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">Thème clair / sombre</p>
+                            <ThemeToggle />
+                        </div>
+                        <div class="my-1 border-t border-white/10"></div>
+                        <button @click="onLogout" class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-rose-300 transition hover:bg-rose-500/15">
+                            ⎋ Déconnexion
+                        </button>
+                    </div>
+                </div>
             </header>
 
             <main class="flex-1 overflow-y-auto p-4 lg:p-8">
@@ -209,7 +240,8 @@
                         </template>
                     </section>
                 </nav>
-                <button @click="onLogout" class="mt-6 w-full rounded-lg bg-red-500/20 px-3 py-2 text-sm font-semibold text-red-300">Déconnexion</button>
+                <!-- La déconnexion n'est plus ici : elle vit dans le menu utilisateur (avatar)
+                     en haut de la barre mobile, au même titre que sur desktop. -->
             </aside>
         </div>
     </div>
@@ -217,10 +249,11 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
 
 const route = useRoute();
+const router = useRouter();
 const auth = useAuthStore();
 const mobileOpen = ref(false);
 
@@ -250,6 +283,9 @@ const navSections: NavSection[] = [
         { name: 'budgets', title: 'Budgets', icon: ChartPie },
         { name: 'savings', title: 'Épargne', icon: PiggyBank },
         { name: 'projects', title: 'Projets', icon: FolderKanban },
+        // Famille déplacée ici à la demande explicite (27/12/2026) — au même niveau que les autres rubriques,
+        // route et données strictement inchangées (/famille → FamilleView).
+        { name: 'family', title: 'Famille', icon: Users },
     ] },
     { id: 'patrimoine', label: 'Patrimoine & financement', items: [
         { name: 'patrimoine', title: 'Patrimoine', icon: Building2 },
@@ -265,14 +301,12 @@ const navSections: NavSection[] = [
         { name: 'assistant', title: 'Assistant IA', icon: Bot },
         { name: 'automations', title: 'Automatisations', icon: Zap },
     ] },
-    { id: 'espace', label: 'Espace & configuration', items: [
-        { name: 'family', title: 'Famille', icon: Users },
-        { name: 'module9.settings', title: 'Paramètres', icon: Settings },
-    ] },
 ];
+// Section « Espace & configuration » supprimée par réorganisation (27/12/2026) :
+// Famille → Gestion financière ; Paramètres → menu utilisateur en haut à droite.
 
 /** Sous-outils du module « Charges récurrentes » (pages module 9 existantes, toutes conservées).
- * Paramètres est déjà présent dans « Espace & configuration » — évité en double ici. */
+ * « Paramètres » n'apparaît plus dans la sidebar : il vit dans le menu utilisateur en haut à droite. */
 const chargeChildItems = [
     { name: 'module9.overview', title: 'Vue générale' },
     { name: 'module9.charges', title: 'Charges fixes' },
@@ -345,6 +379,16 @@ import ThemeToggle from '../components/ThemeToggle.vue';import { api } from '../
 // --- Cloche d'alertes récurrentes (données réelles via API) ---
 const notifOpen = ref(false);
 const profileOpen = ref(false);
+// Menu utilisateur mobile (avatar en haut à droite de la barre mobile).
+const mobileUserOpen = ref(false);
+
+/** Paramètres du compte → page existante « Paramètres et alertes » (/subscriptions/settings).
+ * Ferme les deux menus puis navigue — aucune fonctionnalité créée ni supprimée. */
+function goSettings() {
+    profileOpen.value = false;
+    mobileUserOpen.value = false;
+    void router.push({ name: 'module9.settings' });
+}
 const notifs = ref<{ id: number; title: string; body: string; type: string }[]>([]);
 const notifBadge = computed(() => Math.min(notifs.value.length, 99));
 

@@ -38,10 +38,13 @@ class ReportController extends Controller
         $from = $validated['from'] ?? now()->startOfMonth()->toDateString();
         $to   = $validated['to'] ?? now()->endOfMonth()->toDateString();
 
-        // 1) Totaux par type.
+        // 1) Totaux par type — UNIQUEMENT les transactions publiées :
+        // les transactions annulées (voided) ne doivent jamais compter,
+        // exactement comme sur le dashboard et la liste des transactions.
         $totals = DB::table('transactions')
             ->whereBetween('date', [$from, $to])
             ->where('household_id', $hid)
+            ->where('status', 'posted')
             ->groupBy('type')
             ->get(['type', DB::raw('SUM(amount) AS total'), DB::raw('COUNT(*) AS nb')])
             ->keyBy('type');
@@ -51,10 +54,11 @@ class ReportController extends Controller
         $expense = (float) ($totals->get('expense')->total ?? 0);
         $net     = $income - $expense;
 
-        // 2) Série mensuelle (revenus vs dépenses), 24 mois maximum.
+        // 2) Série mensuelle (revenus vs dépenses), 24 mois maximum — publiées seulement.
         $monthly = DB::table('transactions')
             ->whereBetween('date', [$from, $to])
             ->where('household_id', $hid)
+            ->where('status', 'posted')
             ->selectRaw("TO_CHAR(date, 'YYYY-MM') AS mois, "
                 . "SUM(CASE WHEN type IN ('income','refund') THEN amount ELSE 0 END) AS revenus, "
                 . "SUM(CASE WHEN type = 'expense' THEN amount ELSE 0 END) AS depenses")
@@ -68,6 +72,7 @@ class ReportController extends Controller
             ->join('categories', 'categories.id', '=', 'transactions.category_id')
             ->whereBetween('transactions.date', [$from, $to])
             ->where('transactions.household_id', $hid)
+            ->where('transactions.status', 'posted')
             ->where('transactions.type', $type)
             ->selectRaw('categories.name AS categorie, SUM(transactions.amount) AS total, COUNT(*) AS nb')
             ->groupBy('categories.id', 'categories.name')
@@ -83,6 +88,7 @@ class ReportController extends Controller
         $sansCatExp = DB::table('transactions')
             ->whereBetween('date', [$from, $to])
             ->where('household_id', $hid)
+            ->where('status', 'posted')
             ->where('type', 'expense')
             ->whereNull('category_id')
             ->selectRaw("COUNT(*) AS nb, COALESCE(SUM(amount), 0) AS total")

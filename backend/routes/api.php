@@ -117,6 +117,8 @@ Route::prefix('v1')->group(function () {
 
         // --- Module Rapports : agrégats financiers calculés sur les transactions réelles ---
         Route::get('/reports/summary', [App\Http\Controllers\ReportController::class, 'summary']);
+        // Totaux mensuels calculés en SQL côté serveur (aucune limite de lignes).
+        Route::get('/dashboard/monthly', [App\Http\Controllers\DashboardStatsController::class, 'monthly']);
 
         // --- Rapprochement bancaire automatique des mensualités (crédits & charges) ---
         Route::post('/reconciliation/run', [App\Http\Controllers\ReconciliationController::class, 'run']);

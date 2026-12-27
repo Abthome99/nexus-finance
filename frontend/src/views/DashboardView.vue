@@ -280,10 +280,22 @@ const num = (v: unknown) => Number(v) || 0;
 const txAmount = (t: Tx) => num(t.amount);
 const isIncome = (t: Tx) => ['income', 'refund'].includes(t.type);
 
+// Série mensuelle calculée côté serveur (SQL PostgreSQL, toutes transactions,
+// sans plafond de lignes). Repli sur le calcul client si l'endpoint échoue.
+const monthlySeries = ref<Record<string, { revenus: number; depenses: number }>>({});
+// Solde orphelin calculé côté serveur (null tant que /dashboard/monthly n'a pas répondu).
+const monthlyOrphanNet = ref<number | null>(null);
+
 function sumInMonth(monthOffset: number): { income: number; expense: number } {
     const ref = new Date();
     ref.setMonth(ref.getMonth() - monthOffset);
     const ym = `${ref.getFullYear()}-${String(ref.getMonth() + 1).padStart(2, '0')}`;
+
+    // Source privilégiée : agrégats serveur (exhaustifs, quelle que soit la taille du foyer).
+    const srv = monthlySeries.value[ym];
+    if (srv) return { income: srv.revenus, expense: srv.depenses };
+
+    // Repli client (seulement si /dashboard/monthly n'a pas répondu).
     let income = 0, expense = 0;
     const rows = Array.isArray(txs.value) ? txs.value : [];
     for (const t of rows) {
@@ -361,13 +373,16 @@ const kpis = computed(() => {
     // sans compte — sinon « Salarié », paiements hors compte etc. resteraient invisibles.
     // Les virements internes sont exclus (jamais comptés deux fois). Se self-corrige :
     // une fois rattachée à un compte, l'opération sort de ce segment.
-    const orphanNet = (Array.isArray(txs.value) ? txs.value : []).reduce((sum, t) => {
+    // Solde orphelin : valeur serveur si disponible (exhaustive), sinon repli client.
+    const orphanNetServer = monthlyOrphanNet.value;
+    const orphanNetClient = (Array.isArray(txs.value) ? txs.value : []).reduce((sum, t) => {
         if (!t || typeof t.amount === 'undefined') return sum;
         if ((t.account_id_from ?? null) !== null || (t.account_id_to ?? null) !== null) return sum;
         if (t.type === 'transfer') return sum;
         const sign = ['income', 'refund'].includes(t.type) ? 1 : -1;
         return sum + sign * Math.abs(Number(t.amount));
     }, 0);
+    const orphanNet = orphanNetServer !== null ? orphanNetServer : orphanNetClient;
     const balance = accounts.value.reduce((s, a) => s + num(a.balance), 0) + orphanNet;
     // KPI sur le mois CHOISI via le sélecteur du header (0 = mois courant).
     // Toutes les transactions (import PDF comme saisie manuelle) y sont comprises,
@@ -510,7 +525,7 @@ async function load() {
         : '/transactions?per_page=200';
 
     // allSettled : un endpoint défaillant ne doit plus faire tomber toute la page.
-    const [accR, txR, budR, catR, anR, loansR, savR] = await Promise.allSettled([
+    const [accR, txR, budR, catR, anR, loansR, savR, monR] = await Promise.allSettled([
         api<unknown>('/accounts'),
         api<unknown>(txQuery),
         api<unknown>('/budgets'),
@@ -518,6 +533,10 @@ async function load() {
         api<unknown>('/subscriptions/analytics'),
         api<unknown>('/loans'),
         api<unknown>('/savings/summary'),
+        // Totaux mensuels calculés en SQL côté serveur (toutes transactions,
+        // sans limite de lignes) — source privilégiée pour les KPI/sparklines.
+        api<{ mois: { mois: string; revenus: number | string; depenses: number | string }[]; orphan_net?: number | string }>(
+            `/dashboard/monthly?months=18&household_id=${encodeURIComponent(hh)}`),
     ]);
 
     const val = <T,>(r: PromiseSettledResult<T>, fallback: T): T => r.status === 'fulfilled' ? r.value : fallback;
@@ -536,6 +555,17 @@ async function load() {
     // asList() le dépile proprement — l'ancien code s'arrêtait à parsed.data (objet)
     // et fixait donc tous les totaux mensuels à 0 (symptôme : revenus/dépenses vides).
     txs.value = asList<Tx>(val(txR, []));
+
+    // Série mensuelle serveur indexée par YYYY-MM (repli client si l'endpoint échoue).
+    const mon = val(monR, null);
+    monthlySeries.value = Object.fromEntries(
+        Array.isArray(mon?.mois) ? mon.mois.map((m) => [
+            m.mois,
+            { revenus: Number(m.revenus) || 0, depenses: Number(m.depenses) || 0 },
+        ]) : []
+    );
+    monthlyOrphanNet.value = mon && typeof mon.orphan_net !== 'undefined'
+        ? Number(mon.orphan_net) : null;
     budgets.value = asList<Budget>(val(budR, []));
     const catList = asList<{ id: string; name: string; icon?: string }>(val(catR, []));
     categoriesMap.value = Object.fromEntries(catList.map((c) => [c.id, c]));

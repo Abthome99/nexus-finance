@@ -51,9 +51,14 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/accounts', [AccountController::class, 'index']);
     Route::post('/accounts', [AccountController::class, 'store']);
 
-    // Transactions (Module 5) — écriture équilibrée auto + virements neutres
+    // Transactions (Module 5) — écriture équilibrée auto + virements neutres ;
+    // modification/suppression/restauration avec purge comptable (anti double comptage).
     Route::get('/transactions', [TransactionController::class, 'index']);
     Route::post('/transactions', [TransactionController::class, 'store']);
+    Route::get('/transactions/trash', [TransactionController::class, 'trash']);
+    Route::patch('/transactions/{transaction}', [TransactionController::class, 'update']);
+    Route::delete('/transactions/{transaction}', [TransactionController::class, 'destroy']);
+    Route::post('/transactions/{transaction}/restore', [TransactionController::class, 'restore']);
 
     // Catégories (Module 6)
     Route::get('/categories', [CategoryController::class, 'index']);

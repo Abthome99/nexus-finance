@@ -5,14 +5,18 @@ namespace App\Modules\Transactions\Models;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Str;
 
 #[Fillable([
     'household_id', 'account_id', 'account_id_to', 'type', 'amount',
     'entry_date', 'description', 'category', 'source', 'journal_line_id', 'project_id', 'payment_stage',
+    'notes',
 ])]
 class Transaction extends Model
 {
+    use SoftDeletes;
+
     public const TYPES = ['revenu', 'depense', 'virement', 'remboursement'];
 
     /** §4A volet 7 : stade de règlement — acompte (versement partiel) ou solde (règlement final). */

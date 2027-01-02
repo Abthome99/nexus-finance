@@ -13,7 +13,7 @@ import AssetsView from '../views/AssetsView.vue'
 import InvestmentsView from '../views/InvestmentsView.vue'
 import ForecastsView from '../views/ForecastsView.vue'
 import SimulationsView from '../views/SimulationsView.vue'
-import ReportsView from '../views/ReportsView.vue'
+// ReportsView : chargement paresseux plus bas (isole le chunk ECharts du bundle initial).
 import FamilyView from '../views/FamilyView.vue'
 import AutomationsView from '../views/AutomationsView.vue'
 import ProjectsView from '../views/ProjectsView.vue'
@@ -38,7 +38,7 @@ const router = createRouter({
     { path: '/investments', name: 'investments', component: InvestmentsView, meta: { requiresAuth: true } },
     { path: '/forecasts', name: 'forecasts', component: ForecastsView, meta: { requiresAuth: true } },
     { path: '/simulations', name: 'simulations', component: SimulationsView, meta: { requiresAuth: true } },
-    { path: '/reports', name: 'reports', component: ReportsView, meta: { requiresAuth: true } },
+    { path: '/reports', name: 'reports', component: () => import('../views/ReportsView.vue'), meta: { requiresAuth: true } },
     { path: '/family', name: 'family', component: FamilyView, meta: { requiresAuth: true } },
     { path: '/automations', name: 'automations', component: AutomationsView, meta: { requiresAuth: true } },
     { path: '/projects', name: 'projects', component: ProjectsView, meta: { requiresAuth: true } },

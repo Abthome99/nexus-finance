@@ -11,7 +11,7 @@ import CategoriesView from '../views/CategoriesView.vue'
 import SubscriptionsView from '../views/SubscriptionsView.vue'
 import AssetsView from '../views/AssetsView.vue'
 import InvestmentsView from '../views/InvestmentsView.vue'
-import ForecastsView from '../views/ForecastsView.vue'
+// ForecastsView : chargement paresseux plus bas (isole le chunk ECharts du bundle initial).
 import SimulationsView from '../views/SimulationsView.vue'
 // ReportsView : chargement paresseux plus bas (isole le chunk ECharts du bundle initial).
 import FamilyView from '../views/FamilyView.vue'
@@ -36,7 +36,7 @@ const router = createRouter({
     { path: '/subscriptions', name: 'subscriptions', component: SubscriptionsView, meta: { requiresAuth: true } },
     { path: '/assets', name: 'assets', component: AssetsView, meta: { requiresAuth: true } },
     { path: '/investments', name: 'investments', component: InvestmentsView, meta: { requiresAuth: true } },
-    { path: '/forecasts', name: 'forecasts', component: ForecastsView, meta: { requiresAuth: true } },
+    { path: '/forecasts', name: 'forecasts', component: () => import('../views/ForecastsView.vue'), meta: { requiresAuth: true } },
     { path: '/simulations', name: 'simulations', component: SimulationsView, meta: { requiresAuth: true } },
     { path: '/reports', name: 'reports', component: () => import('../views/ReportsView.vue'), meta: { requiresAuth: true } },
     { path: '/family', name: 'family', component: FamilyView, meta: { requiresAuth: true } },

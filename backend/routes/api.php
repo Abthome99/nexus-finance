@@ -24,6 +24,7 @@ use App\Modules\Reports\Http\Controllers\ReportController;
 use App\Modules\Reports\Http\Controllers\ReportHistoryController;
 use App\Modules\Simulations\Http\Controllers\SimulationController;
 use App\Modules\Transactions\Http\Controllers\TransactionController;
+use App\Modules\Transactions\Http\Controllers\TransactionBulkController;
 use App\Modules\Workspaces\Http\Controllers\HouseholdController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -62,6 +63,12 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/transactions', [TransactionController::class, 'store']);
     Route::get('/transactions/trash', [TransactionController::class, 'trash']);
     Route::get('/transactions/stats', [TransactionController::class, 'stats']); // indicateurs §9 (mêmes filtres que la liste)
+    // Actions groupées (§4) + création multiple (§2) — sous-cheminks distincts des {transaction}.
+    Route::post('/transactions/bulk/create', [TransactionBulkController::class, 'create']);
+    Route::post('/transactions/bulk/category', [TransactionBulkController::class, 'category']);
+    Route::post('/transactions/bulk/status', [TransactionBulkController::class, 'status']);
+    Route::post('/transactions/bulk/account', [TransactionBulkController::class, 'account']);
+    Route::post('/transactions/bulk/delete', [TransactionBulkController::class, 'destroy']);
     Route::patch('/transactions/{transaction}', [TransactionController::class, 'update']);
     Route::delete('/transactions/{transaction}', [TransactionController::class, 'destroy']);
     Route::post('/transactions/{transaction}/restore', [TransactionController::class, 'restore']);

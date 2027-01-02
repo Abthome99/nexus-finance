@@ -17,7 +17,15 @@ class CategoryController
         $user = $request->user();
         $household = $this->resolver->resolveForUser($request, $user);
 
-        $categories = Category::where('household_id', $household->id)->orderBy('name')->get();
+        $query = Category::query()->where('household_id', $household->id);
+
+        // Recherche dans la liste des catégories (§6) — facette facultative.
+        $search = trim((string) $request->query('search', ''));
+        if ($search !== '') {
+            $query->where('name', 'ILIKE', '%'.$search.'%');
+        }
+
+        $categories = $query->orderBy('name')->get();
 
         return response()->json(['data' => $categories]);
     }

@@ -1,0 +1,16 @@
+# Dépendances & build
+node_modules
+dist
+.vite
+coverage
+
+# Environnements locales & artefacts
+*.local
+.DS_Store
+*.log
+npm-debug.log*
+
+# Secrets éventuels (règle 4 : aucune donnée vers un service cloud ; jamais de jeton commité)
+.env
+.env.*
+!.env.example

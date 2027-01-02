@@ -47,9 +47,12 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/journals', [JournalController::class, 'index']);
     Route::post('/journals', [JournalController::class, 'store']);
 
-    // Comptes financiers (Module 4)
+    // Comptes financiers (Module 4) — modification + suppression AVEC GARDE (historique
+    // bancaire rattaché : refus 422 tant que des transactions existent).
     Route::get('/accounts', [AccountController::class, 'index']);
     Route::post('/accounts', [AccountController::class, 'store']);
+    Route::patch('/accounts/{account}', [AccountController::class, 'update']);
+    Route::delete('/accounts/{account}', [AccountController::class, 'destroy']);
 
     // Transactions (Module 5) — écriture équilibrée auto + virements neutres ;
     // modification/suppression/restauration avec purge comptable (anti double comptage).
@@ -60,36 +63,51 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::delete('/transactions/{transaction}', [TransactionController::class, 'destroy']);
     Route::post('/transactions/{transaction}/restore', [TransactionController::class, 'restore']);
 
-    // Catégories (Module 6)
+    // Catégories (Module 6) — modification + suppression (budgets rattachés → category_id NULL).
     Route::get('/categories', [CategoryController::class, 'index']);
     Route::post('/categories', [CategoryController::class, 'store']);
+    Route::patch('/categories/{category}', [CategoryController::class, 'update']);
+    Route::delete('/categories/{category}', [CategoryController::class, 'destroy']);
 
-    // Budgets (Module 7) — consommation réelle + seuils d'alerte
+    // Budgets (Module 7) — consommation réelle + seuils d'alerte ; modification/suppression.
     Route::get('/budgets', [BudgetController::class, 'index']);
     Route::post('/budgets', [BudgetController::class, 'store']);
+    Route::patch('/budgets/{budget}', [BudgetController::class, 'update']);
+    Route::delete('/budgets/{budget}', [BudgetController::class, 'destroy']);
 
-    // Épargne et objectifs (Module 8)
+    // Épargne et objectifs (Module 8) — modification/suppression (versements en cascade).
     Route::get('/savings/goals', [SavingsController::class, 'index']);
     Route::post('/savings/goals', [SavingsController::class, 'store']);
+    Route::patch('/savings/goals/{goal}', [SavingsController::class, 'update']);
+    Route::delete('/savings/goals/{goal}', [SavingsController::class, 'destroy']);
     Route::post('/savings/goals/{goal}/contribute', [SavingsController::class, 'contribute']);
 
-    // Abonnements et récurrences (Module 9)
+    // Abonnements et récurrences (Module 9) — modification/suppression (échéances en cascade,
+    // transactions déjà créées préservées).
     Route::get('/subscriptions', [SubscriptionController::class, 'index']);
     Route::post('/subscriptions', [SubscriptionController::class, 'store']);
+    Route::patch('/subscriptions/{subscription}', [SubscriptionController::class, 'update']);
+    Route::delete('/subscriptions/{subscription}', [SubscriptionController::class, 'destroy']);
     Route::post('/subscriptions/occurrences/{occurrence}/mark-paid', [SubscriptionController::class, 'markPaid']);
 
-    // Patrimoine (Module 10)
+    // Patrimoine (Module 10) — modification/suppression des actifs.
     Route::get('/assets', [AssetController::class, 'index']);
     Route::post('/assets', [AssetController::class, 'store']);
+    Route::patch('/assets/{asset}', [AssetController::class, 'update']);
+    Route::delete('/assets/{asset}', [AssetController::class, 'destroy']);
 
-    // Crédits et emprunts (Module 11)
+    // Crédits et emprunts (Module 11) — modification/suppression.
     Route::get('/loans', [LoanController::class, 'index']);
     Route::post('/loans', [LoanController::class, 'store']);
     Route::get('/loans/{loan}', [LoanController::class, 'show']);
+    Route::patch('/loans/{loan}', [LoanController::class, 'update']);
+    Route::delete('/loans/{loan}', [LoanController::class, 'destroy']);
 
-    // Investissements (Module 12)
+    // Investissements (Module 12) — modification/suppression des positions.
     Route::get('/investments/positions', [InvestmentController::class, 'index']);
     Route::post('/investments/positions', [InvestmentController::class, 'store']);
+    Route::patch('/investments/positions/{position}', [InvestmentController::class, 'update']);
+    Route::delete('/investments/positions/{position}', [InvestmentController::class, 'destroy']);
 
     // Prévisions financières (Module 13)
     Route::get('/forecasts', [ForecastController::class, 'show']);

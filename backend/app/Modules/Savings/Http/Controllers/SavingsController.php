@@ -82,4 +82,65 @@ class SavingsController
             'progress' => $this->service->progress($savingsGoal),
         ], 201);
     }
+
+    /** Modifier un objectif d'épargne (nom, montant cible, date cible, statut, notes).
+     *  Les versements déjà tracés ne sont jamais réécrits (règle 6). */
+    public function update(Request $request, string $goal): \Illuminate\Http\JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $household = $this->resolver->resolveForUser($request, $user);
+
+        $idCheck = \Illuminate\Support\Facades\Validator::make(['id' => $goal], ['id' => ['uuid']]);
+        if ($idCheck->fails()) {
+            return response()->json(['message' => 'Identifiant d’objectif invalide.'], 422);
+        }
+
+        $savingsGoal = SavingsGoal::where('id', $goal)
+            ->where('household_id', $household->id)
+            ->firstOrFail(); // 404 si absent ou hors foyer (isolation — règle 3).
+
+        $validated = $request->validate([
+            'name'          => ['required', 'string', 'max:150'],
+            'target_amount' => ['required', 'numeric', 'min:0.01'],
+            'target_date'   => ['nullable', 'date'],
+            'status'        => ['nullable', 'in:' . implode(',', SavingsGoal::STATUSES)],
+            'notes'         => ['nullable', 'string'],
+        ]);
+
+        $savingsGoal->update([
+            'name'          => $validated['name'],
+            'target_amount' => $validated['target_amount'],
+            'target_date'   => $validated['target_date'] ?? null,
+            'status'        => $validated['status'] ?? $savingsGoal->status,
+            'notes'         => $validated['notes'] ?? null,
+        ]);
+
+        return response()->json(['data' => $this->service->progress($savingsGoal)]);
+    }
+
+    /**
+     * Supprimer un objectif d'épargne : les versements sont purgés en cascade (FK
+     * cascadeOnDelete) — suppression assumée, confirmée côté UI. 404 si hors foyer
+     * (isolation — règle 3).
+     */
+    public function destroy(Request $request, string $goal): \Illuminate\Http\JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $household = $this->resolver->resolveForUser($request, $user);
+
+        $idCheck = \Illuminate\Support\Facades\Validator::make(['id' => $goal], ['id' => ['uuid']]);
+        if ($idCheck->fails()) {
+            return response()->json(['message' => 'Identifiant d’objectif invalide.'], 422);
+        }
+
+        $savingsGoal = SavingsGoal::where('id', $goal)
+            ->where('household_id', $household->id)
+            ->firstOrFail();
+
+        $savingsGoal->delete(); // Versements en cascade (FK) — plus de trace orpheline.
+
+        return response()->json(['message' => 'Objectif d’épargne supprimé.'], 200);
+    }
 }

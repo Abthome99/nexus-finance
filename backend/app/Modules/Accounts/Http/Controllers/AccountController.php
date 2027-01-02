@@ -77,4 +77,85 @@ class AccountController
 
         return response()->json(['data' => $account], 201);
     }
+
+    /**
+     * Modifier un compte (nom, type, devise, solde initial). Le solde initial ne réécrit
+     * JAMAIS l'historique comptable : les mouvements restent intacts (règle 6 — pas de
+     * double comptabilisation), seul le point de départ est corrigé si besoin.
+     */
+    public function update(Request $request, string $account): \Illuminate\Http\JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $household = $this->resolver->resolveForUser($request, $user);
+
+        // Identifiant malformé → 422 avant toute requête SQL (colonne uuid : PostgreSQL
+        // sinon planche en 500 sur SQLSTATE 22P02).
+        $idCheck = \Illuminate\Support\Facades\Validator::make(['id' => $account], ['id' => ['uuid']]);
+        if ($idCheck->fails()) {
+            return response()->json(['message' => 'Identifiant de compte invalide.'], 422);
+        }
+
+        $existing = Account::query()
+            ->where('household_id', $household->id)
+            ->where('id', $account)
+            ->firstOrFail(); // 404 si absent ou hors foyer (isolation — règle 3).
+
+        $validated = $request->validate([
+            'name'            => ['required', 'string', 'max:255'],
+            'type'            => ['required', 'in:'.implode(',', Account::TYPES)],
+            'currency'        => ['required', 'string', 'size:3'],
+            'initial_balance' => ['nullable', 'numeric'],
+        ]);
+
+        $existing->update([
+            'name'            => $validated['name'],
+            'type'            => $validated['type'],
+            'currency'        => strtoupper($validated['currency']),
+            'initial_balance' => $validated['initial_balance'] ?? $existing->initial_balance,
+        ]);
+
+        return response()->json(['data' => $existing]);
+    }
+
+    /**
+     * Supprimer un compte — AVEC GARDE : la FK transactions.account_id est en cascade,
+     * donc supprimer un compte utilisé effacerait tout son historique bancaire. Refus
+     * explicite (422) tant que des transactions y sont rattachées ; le compte déjà
+     * supprimé ou hors foyer renvoie 404 (isolation — règle 3).
+     */
+    public function destroy(Request $request, string $account): \Illuminate\Http\JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $household = $this->resolver->resolveForUser($request, $user);
+
+        $idCheck = \Illuminate\Support\Facades\Validator::make(['id' => $account], ['id' => ['uuid']]);
+        if ($idCheck->fails()) {
+            return response()->json(['message' => 'Identifiant de compte invalide.'], 422);
+        }
+
+        $existing = Account::query()
+            ->where('household_id', $household->id)
+            ->where('id', $account)
+            ->firstOrFail();
+
+        // Garde anti-suppression destructive : historique bancaire rattaché.
+        $nbTransactions = \App\Modules\Transactions\Models\Transaction::query()
+            ->where('household_id', $household->id)
+            ->where(function ($q) use ($account): void {
+                $q->where('account_id', $account)->orWhere('account_id_to', $account);
+            })
+            ->count();
+
+        if ($nbTransactions > 0) {
+            return response()->json([
+                'message' => 'Ce compte a '.($nbTransactions > 1 ? "$nbTransactions transactions" : 'une transaction').' rattachée(s) : suppression refusée pour préserver l’historique bancaire. Supprimez ou rattachez d’abord ces opérations, ou modifiez le compte (nom/type/devise) au lieu de le supprimer.',
+            ], 422);
+        }
+
+        $existing->delete();
+
+        return response()->json(['message' => 'Compte supprimé.'], 200);
+    }
 }

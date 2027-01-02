@@ -94,4 +94,72 @@ class InvestmentController
 
         return response()->json(['data' => $position], 201);
     }
+
+    /** Modifier une position (symbole, nom, type, quantité, prix de revient, valorisation).
+     *  La plus-value est toujours recalculée — jamais inventée (règle 6). */
+    public function update(Request $request, string $position): \Illuminate\Http\JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $household = $this->resolver->resolveForUser($request, $user);
+
+        $idCheck = \Illuminate\Support\Facades\Validator::make(['id' => $position], ['id' => ['uuid']]);
+        if ($idCheck->fails()) {
+            return response()->json(['message' => 'Identifiant de position invalide.'], 422);
+        }
+
+        $existing = InvestmentPosition::query()
+            ->where('household_id', $household->id)
+            ->where('id', $position)
+            ->firstOrFail(); // 404 si absent ou hors foyer (isolation — règle 3).
+
+        $validated = $request->validate([
+            'symbol' => ['required', 'string', 'max:30'],
+            'name' => ['nullable', 'string', 'max:150'],
+            'kind' => ['required', 'in:'.implode(',', InvestmentPosition::KINDS)],
+            'quantity' => ['required', 'numeric', 'min:0.000001'],
+            'acquisition_price' => ['required', 'numeric', 'min:0.01'],
+            'acquisition_date' => ['nullable', 'date'],
+            'valuation_source' => ['required', 'in:'.implode(',', InvestmentPosition::SOURCES)],
+            'current_value_per_unit' => ['nullable', 'numeric', 'min:0'],
+            'valuation_date' => ['nullable', 'date'],
+        ]);
+
+        $existing->update([
+            'symbol' => strtoupper($validated['symbol']),
+            'name' => $validated['name'] ?? null,
+            'kind' => $validated['kind'],
+            'quantity' => $validated['quantity'],
+            'acquisition_price' => $validated['acquisition_price'],
+            'acquisition_date' => $validated['acquisition_date'] ?? null,
+            'valuation_source' => $validated['valuation_source'],
+            'current_value_per_unit' => $validated['current_value_per_unit'] ?? null,
+            'valuation_date' => $validated['valuation_date'] ?? null,
+        ]);
+
+        return response()->json(['data' => $existing]);
+    }
+
+    /** Supprimer une position — ligne de portefeuille simple, aucune écriture comptable
+     *  dédiée : suppression sans risque pour les soldes (règle 6). 404 si hors foyer. */
+    public function destroy(Request $request, string $position): \Illuminate\Http\JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $household = $this->resolver->resolveForUser($request, $user);
+
+        $idCheck = \Illuminate\Support\Facades\Validator::make(['id' => $position], ['id' => ['uuid']]);
+        if ($idCheck->fails()) {
+            return response()->json(['message' => 'Identifiant de position invalide.'], 422);
+        }
+
+        $existing = InvestmentPosition::query()
+            ->where('household_id', $household->id)
+            ->where('id', $position)
+            ->firstOrFail();
+
+        $existing->delete();
+
+        return response()->json(['message' => 'Position supprimée.'], 200);
+    }
 }

@@ -16,8 +16,8 @@ use ZipArchive;
  */
 class ExportService
 {
-    /** Transactions du foyer sur la fenêtre demandée (défaut : mois courant). */
-    private function transactions(Household $household, ?string $from, ?string $to): array
+    /** Transactions du foyer sur la fenêtre demandée (défaut : mois courant) + filtres optionnels (§5). */
+    private function transactions(Household $household, ?string $from, ?string $to, array $filters = []): array
     {
         $query = Transaction::where('household_id', $household->id);
 
@@ -27,13 +27,25 @@ class ExportService
         if ($to !== null) {
             $query->where('entry_date', '<=', $to);
         }
+        // Filtres §5 : compte (account_id ou account_id_to), catégorie, type — optionnels/rétrocompatibles.
+        if (!empty($filters['account_id'])) {
+            $query->where(function ($q) use ($filters): void {
+                $q->where('account_id', $filters['account_id'])->orWhere('account_id_to', $filters['account_id']);
+            });
+        }
+        if (!empty($filters['category'])) {
+            $query->where('category', $filters['category']);
+        }
+        if (!empty($filters['type'])) {
+            $query->where('type', $filters['type']);
+        }
 
         return $query->orderBy('entry_date')->orderBy('created_at')->get()->all();
     }
 
-    public function csv(Household $household, ?string $from, ?string $to): string
+    public function csv(Household $household, ?string $from, ?string $to, array $filters = []): string
     {
-        $transactions = $this->transactions($household, $from, $to);
+        $transactions = $this->transactions($household, $from, $to, $filters);
 
         $lines = [];
         // BOM UTF-8 + séparateur ';' (convention Excel FR — leçon du projet).
@@ -70,9 +82,9 @@ class ExportService
     }
 
     /** PDF via dompdf (tableau des transactions) — leçon du projet : dompdf ^3.x requis, valider la STRUCTURE (%PDF- + %%EOF), pas l'extraction de texte (polices subsetées). */
-    public function pdf(Household $household, ?string $from, ?string $to): string
+    public function pdf(Household $household, ?string $from, ?string $to, array $filters = []): string
     {
-        $transactions = $this->transactions($household, $from, $to);
+        $transactions = $this->transactions($household, $from, $to, $filters);
 
         $rowsHtml = '';
         foreach ($transactions as $tx) {
@@ -118,9 +130,9 @@ class ExportService
     }
 
     /** XLSX OOXML minimal mais valide : [Content_Types].xml + workbook + sheet + sharedStrings. */
-    public function xlsx(Household $household, ?string $from, ?string $to): string
+    public function xlsx(Household $household, ?string $from, ?string $to, array $filters = []): string
     {
-        $transactions = $this->transactions($household, $from, $to);
+        $transactions = $this->transactions($household, $from, $to, $filters);
 
         // Collecte des chaînes (en-têtes + valeurs textuelles) pour sharedStrings.
         $strings = ['Date', 'Libellé', 'Type', 'Montant', 'Devise', 'Source', 'Catégorie'];

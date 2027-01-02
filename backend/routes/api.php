@@ -20,6 +20,7 @@ use App\Modules\Subscriptions\Http\Controllers\SubscriptionController;
 use App\Modules\Accounting\Http\Controllers\JournalController;
 use App\Modules\Reports\Http\Controllers\DashboardController;
 use App\Modules\Reports\Http\Controllers\ReportController;
+use App\Modules\Reports\Http\Controllers\ReportHistoryController;
 use App\Modules\Simulations\Http\Controllers\SimulationController;
 use App\Modules\Transactions\Http\Controllers\TransactionController;
 use App\Modules\Workspaces\Http\Controllers\HouseholdController;
@@ -116,8 +117,20 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'show']);
     Route::get('/dashboard/analytics', [DashboardController::class, 'analytics']);
 
-    // Rapports et statistiques (Module 15) — agrégats réels
+    // Rapports et statistiques (Module 15) — agrégats réels.
     Route::get('/reports/summary', [ReportController::class, 'summary']);
+    // Suite de rapports (§1) + filtres/périodes/comparaison (§3) — règles identiques au Dashboard (§7).
+    Route::get('/reports/monthly', [ReportController::class, 'monthly']);
+    Route::get('/reports/yearly', [ReportController::class, 'yearly']);
+    Route::get('/reports/category', [ReportController::class, 'category']);
+    Route::get('/reports/income', [ReportController::class, 'income']);
+    Route::get('/reports/accounts', [ReportController::class, 'accounts']);
+    Route::get('/reports/comparison', [ReportController::class, 'comparison']);
+    // Historique des rapports générés (§6) — consultation / enregistrement / suppression (soft).
+    Route::get('/reports/history', [ReportHistoryController::class, 'index']);
+    Route::post('/reports/history', [ReportHistoryController::class, 'store']);
+    Route::get('/reports/history/{history}', [ReportHistoryController::class, 'show']);
+    Route::delete('/reports/history/{history}', [ReportHistoryController::class, 'destroy']);
 
     // Simulations financières (Module 14)
     Route::post('/simulations', [SimulationController::class, 'run']);
@@ -128,8 +141,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/imports/{job}', [ImportController::class, 'show']);
     Route::post('/imports/{job}/confirm', [ImportController::class, 'confirm']);
 
-    // Exports réels (Module 16) — CSV/XLSX depuis les données du foyer
+    // Exports réels (Module 16) — CSV/XLSX/PDF depuis les données du foyer.
     Route::get('/exports/transactions', [ExportController::class, 'transactions']);
+    // Export des RAPPORTS (§4) — bilans/rapports par catégorie/revenus/comptes en CSV/XLSX/PDF.
+    Route::get('/exports/reports', [ExportController::class, 'report']);
 
     // Famille et partage (Module 20) — rôles et retrait des membres
     Route::get('/family', [FamilyController::class, 'index']);

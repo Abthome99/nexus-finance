@@ -4,6 +4,7 @@
    non encore migrées gardent leur rendu pendant la migration par lots (règle 11). */
 
 :root, [data-theme="dark"] {
+  color-scheme: dark; /* contrôles natifs (select, popups) rendus en sombre par le navigateur */
   --bg-0: #050814; --bg-1: #0b1224;
   --panel: rgba(255, 255, 255, .045); --panel-strong: rgba(255, 255, 255, .07);
   --border: rgba(148, 180, 255, .14); --border-strong: rgba(148, 180, 255, .28);
@@ -19,6 +20,7 @@
 }
 
 [data-theme="light"] {
+  color-scheme: light;
   --bg-0: #eef2fb; --bg-1: #ffffff;
   --panel: rgba(255, 255, 255, .75); --panel-strong: rgba(255, 255, 255, .92);
   --border: rgba(30, 64, 175, .12); --border-strong: rgba(30, 64, 175, .24);
@@ -77,6 +79,18 @@ body::before {
   font-size: .87rem; outline: none; font-family: inherit;
 }
 .input:focus { border-color: var(--border-strong); }
+
+/* Listes déroulantes natives : les <option> doivent hériter du thème (fond sombre + texte
+   clair en dark, inverse en light) — sinon le navigateur rend un popup clair avec texte pâle
+   (défaut de contraste). Correction globale pour tous les selects de l'app. */
+option {
+  background-color: var(--bg-1);
+  color: var(--txt);
+}
+option:checked {
+  background-color: var(--panel-strong);
+  color: var(--txt);
+}
 .error-msg { color: var(--red); font-size: .85rem; margin-top: 8px; }
 
 /* Formulaires verticaux + listes de lignes (utilitaires partagés — vues migrées) */

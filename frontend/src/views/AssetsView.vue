@@ -22,6 +22,40 @@ const error = ref<string | null>(null)
 
 const form = ref({ name: '', category: 'immobilier', value: '', valuation_date: '', source: 'manual', notes: '' })
 
+// CRUD (correctif utilisateur) : édition + suppression avec confirmation.
+const editingAssetId = ref<string | null>(null)
+const confirmAssetId = ref<string | null>(null)
+
+function startEditAsset(asset: AssetRow): void {
+  editingAssetId.value = asset.id
+  confirmAssetId.value = null
+  form.value = {
+    name: asset.name,
+    category: asset.category,
+    value: String(Number(asset.value)),
+    valuation_date: asset.valuation_date ?? '',
+    source: asset.source,
+    notes: asset.notes ?? '',
+  }
+}
+
+function cancelEditAsset(): void {
+  editingAssetId.value = null
+  form.value = { name: '', category: 'immobilier', value: '', valuation_date: '', source: 'manual', notes: '' }
+}
+
+async function removeAsset(id: string): Promise<void> {
+  error.value = null
+  try {
+    await api.delete(`/assets/${id}`)
+    confirmAssetId.value = null
+    if (editingAssetId.value === id) cancelEditAsset()
+    await load()
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : 'Suppression impossible'
+  }
+}
+
 // Enums réels du backend : Asset::CATEGORIES / Asset::SOURCES.
 const CATEGORY_LABELS: Record<string, string> = {
   immobilier: 'Immobilier',
@@ -60,13 +94,20 @@ async function submit(): Promise<void> {
     }
     if (form.value.valuation_date) body.valuation_date = form.value.valuation_date
     if (form.value.notes) body.notes = form.value.notes
-    await api.post('/assets', body)
+
+    if (editingAssetId.value) {
+      await api.patch(`/assets/${editingAssetId.value}`, body)
+    } else {
+      await api.post('/assets', body)
+    }
+
+    editingAssetId.value = null
     form.value.name = ''
     form.value.value = ''
     form.value.notes = ''
     await load()
   } catch (e) {
-    error.value = e instanceof Error ? e.message : 'Création impossible'
+    error.value = e instanceof Error ? e.message : 'Enregistrement impossible'
   }
 }
 
@@ -94,7 +135,7 @@ onMounted(() => {
 
     <section class="grid">
       <div class="card">
-        <h3>Nouvel actif</h3>
+        <h3>{{ editingAssetId ? 'Modifier l’actif' : 'Nouvel actif' }}</h3>
         <form class="form" @submit.prevent="submit">
           <input v-model="form.name" class="input" placeholder="Nom (ex : Résidence principale)" required />
           <select v-model="form.category" class="input">
@@ -106,7 +147,10 @@ onMounted(() => {
             <option v-for="(label, key) in SOURCE_LABELS" :key="key" :value="key">Source : {{ label }}</option>
           </select>
           <input v-model="form.notes" class="input" placeholder="Notes (facultatif)" />
-          <button class="btn btn-main" type="submit">Créer</button>
+          <div class="btn-row">
+            <button class="btn btn-main" type="submit">{{ editingAssetId ? 'Mettre à jour' : 'Créer' }}</button>
+            <button v-if="editingAssetId" class="btn btn-ghost" type="button" @click="cancelEditAsset">Annuler</button>
+          </div>
         </form>
       </div>
 
@@ -132,6 +176,17 @@ onMounted(() => {
             </div>
             <div class="value">{{ fmtEur(asset.value) }}</div>
             <p v-if="asset.notes" class="notes">{{ asset.notes }}</p>
+            <div class="actions">
+              <template v-if="confirmAssetId === asset.id">
+                <span class="muted confirm-q">Supprimer cet actif ?</span>
+                <button class="btn btn-danger small" @click="removeAsset(asset.id)">Oui, supprimer</button>
+                <button class="btn btn-ghost small" @click="confirmAssetId = null">Non</button>
+              </template>
+              <template v-else>
+                <button class="btn btn-ghost small" title="Modifier cet actif" @click="startEditAsset(asset)">Modifier</button>
+                <button class="btn btn-ghost small danger-text" title="Supprimer cet actif" @click="confirmAssetId = asset.id">Supprimer</button>
+              </template>
+            </div>
           </li>
           <li v-if="assets.length === 0" class="muted">Aucun actif enregistré — le total reflète uniquement les données réelles du foyer.</li>
         </ul>
@@ -158,6 +213,12 @@ h1 { font-size: 1.5rem; margin-bottom: 4px; }
 .row-head { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .value { margin-top: 4px; font-weight: 800; }
 .notes { margin-top: 4px; font-size: 0.78rem; color: var(--txt-3); }
+.actions { margin-top: 8px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.btn-row { display: flex; gap: 8px; }
+.small { padding: 4px 9px; font-size: 0.72rem; }
+.confirm-q { white-space: nowrap; }
+.danger-text { color: var(--red); }
+.btn-danger { background: var(--red); color: #fff; border: none; }
 .muted { color: var(--txt-3); font-size: 0.82rem; }
 @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
 </style>

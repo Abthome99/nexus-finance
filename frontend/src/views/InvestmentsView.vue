@@ -38,6 +38,46 @@ const form = ref({
   valuation_date: '',
 })
 
+// CRUD (correctif utilisateur) : édition + suppression avec confirmation.
+const editingPosId = ref<string | null>(null)
+const confirmPosId = ref<string | null>(null)
+
+function startEditPos(pos: PositionRow): void {
+  editingPosId.value = pos.id
+  confirmPosId.value = null
+  form.value = {
+    symbol: pos.symbol,
+    name: pos.name ?? '',
+    kind: pos.kind,
+    quantity: String(Number(pos.quantity)),
+    acquisition_price: String(Number(pos.acquisition_price)),
+    acquisition_date: '', // non renvoyé par l'API index : on le redemande si besoin.
+    valuation_source: pos.valuation_source,
+    current_value_per_unit: pos.current_value_per_unit !== null && pos.current_value_per_unit !== undefined ? String(Number(pos.current_value_per_unit)) : '',
+    valuation_date: pos.valuation_date ?? '',
+  }
+}
+
+function cancelEditPos(): void {
+  editingPosId.value = null
+  form.value = {
+    symbol: '', name: '', kind: 'action', quantity: '', acquisition_price: '',
+    acquisition_date: '', valuation_source: 'manual', current_value_per_unit: '', valuation_date: '',
+  }
+}
+
+async function removePos(id: string): Promise<void> {
+  error.value = null
+  try {
+    await api.delete(`/investments/positions/${id}`)
+    confirmPosId.value = null
+    if (editingPosId.value === id) cancelEditPos()
+    await load()
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : 'Suppression impossible'
+  }
+}
+
 // Enums réels du backend : InvestmentPosition::KINDS / SOURCES.
 const KIND_LABELS: Record<string, string> = {
   action: 'Action',
@@ -81,7 +121,14 @@ async function submit(): Promise<void> {
     if (form.value.acquisition_date) body.acquisition_date = form.value.acquisition_date
     if (form.value.current_value_per_unit !== '') body.current_value_per_unit = String(Number(form.value.current_value_per_unit))
     if (form.value.valuation_date) body.valuation_date = form.value.valuation_date
-    await api.post('/investments/positions', body)
+
+    if (editingPosId.value) {
+      await api.patch(`/investments/positions/${editingPosId.value}`, body)
+    } else {
+      await api.post('/investments/positions', body)
+    }
+
+    editingPosId.value = null
     form.value.symbol = ''
     form.value.name = ''
     form.value.quantity = ''
@@ -89,7 +136,7 @@ async function submit(): Promise<void> {
     form.value.current_value_per_unit = ''
     await load()
   } catch (e) {
-    error.value = e instanceof Error ? e.message : 'Création impossible'
+    error.value = e instanceof Error ? e.message : 'Enregistrement impossible'
   }
 }
 
@@ -116,7 +163,7 @@ onMounted(() => {
 
     <section class="grid">
       <div class="card">
-        <h3>Nouvelle position</h3>
+        <h3>{{ editingPosId ? 'Modifier la position' : 'Nouvelle position' }}</h3>
         <form class="form" @submit.prevent="submit">
           <input v-model="form.symbol" class="input" placeholder="Symbole (ex : EWLD)" required />
           <input v-model="form.name" class="input" placeholder="Nom (facultatif)" />
@@ -131,7 +178,10 @@ onMounted(() => {
           </select>
           <input v-model="form.current_value_per_unit" type="number" step="0.01" min="0" class="input" placeholder="Valeur unitaire actuelle (€ — facultatif)" />
           <input v-model="form.valuation_date" type="date" class="input" title="Date de valorisation (facultatif)" />
-          <button class="btn btn-main" type="submit">Créer</button>
+          <div class="btn-row">
+            <button class="btn btn-main" type="submit">{{ editingPosId ? 'Mettre à jour' : 'Créer' }}</button>
+            <button v-if="editingPosId" class="btn btn-ghost" type="button" @click="cancelEditPos">Annuler</button>
+          </div>
         </form>
       </div>
 
@@ -162,6 +212,17 @@ onMounted(() => {
               <span v-else class="muted">P±V : —</span>
             </div>
             <p v-if="pos.name" class="notes">{{ pos.name }}</p>
+            <div class="actions">
+              <template v-if="confirmPosId === pos.id">
+                <span class="muted confirm-q">Supprimer cette position ?</span>
+                <button class="btn btn-danger small" @click="removePos(pos.id)">Oui, supprimer</button>
+                <button class="btn btn-ghost small" @click="confirmPosId = null">Non</button>
+              </template>
+              <template v-else>
+                <button class="btn btn-ghost small" title="Modifier cette position" @click="startEditPos(pos)">Modifier</button>
+                <button class="btn btn-ghost small danger-text" title="Supprimer cette position" @click="confirmPosId = pos.id">Supprimer</button>
+              </template>
+            </div>
           </li>
           <li v-if="positions.length === 0" class="muted">Aucune position enregistrée.</li>
         </ul>
@@ -184,6 +245,12 @@ h1 { font-size: 1.5rem; margin-bottom: 4px; }
 .row { padding: 10px 0; border-bottom: 1px solid var(--glass-border); }
 .row-head { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
 .notes { margin-top: 4px; font-size: 0.78rem; color: var(--txt-3); }
+.actions { margin-top: 8px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.btn-row { display: flex; gap: 8px; }
+.small { padding: 4px 9px; font-size: 0.72rem; }
+.confirm-q { white-space: nowrap; }
+.danger-text { color: var(--red); }
+.btn-danger { background: var(--red); color: #fff; border: none; }
 .up { color: var(--green); }
 .down { color: var(--red); }
 .muted { color: var(--txt-3); font-size: 0.82rem; }

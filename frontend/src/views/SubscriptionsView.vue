@@ -42,6 +42,45 @@ const STATUS_LABELS: Record<string, string> = {
   planned: 'Prévue', overdue: 'En retard', paid: 'Payée', skipped: 'Ignorée',
 }
 
+// CRUD (correctif utilisateur) : édition + suppression avec confirmation.
+const editingSubId = ref<string | null>(null)
+const confirmSubId = ref<string | null>(null)
+
+function startEditSub(sub: SubscriptionRow): void {
+  editingSubId.value = sub.id
+  confirmSubId.value = null
+  form.value = {
+    name: sub.name,
+    amount: String(Number(sub.amount)),
+    frequency: sub.frequency,
+    first_charge: sub.first_charge ?? new Date().toISOString().slice(0, 10),
+    account_id: '',
+  }
+}
+
+function cancelEditSub(): void {
+  editingSubId.value = null
+  form.value = {
+    name: '',
+    amount: '',
+    frequency: 'monthly',
+    first_charge: new Date().toISOString().slice(0, 10),
+    account_id: accounts.value.length > 0 ? accounts.value[0].id : '',
+  }
+}
+
+async function removeSub(id: string): Promise<void> {
+  error.value = null
+  try {
+    await api.delete(`/subscriptions/${id}`)
+    confirmSubId.value = null
+    if (editingSubId.value === id) cancelEditSub()
+    await load()
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : 'Suppression impossible'
+  }
+}
+
 async function load(): Promise<void> {
   error.value = null
   try {
@@ -69,12 +108,19 @@ async function submit(): Promise<void> {
       first_charge: form.value.first_charge,
     }
     if (form.value.account_id) body.account_id = form.value.account_id
-    await api.post('/subscriptions', body)
+
+    if (editingSubId.value) {
+      await api.patch(`/subscriptions/${editingSubId.value}`, body)
+    } else {
+      await api.post('/subscriptions', body)
+    }
+
+    editingSubId.value = null
     form.value.name = ''
     form.value.amount = ''
     await load()
   } catch (e) {
-    error.value = e instanceof Error ? e.message : 'Création impossible'
+    error.value = e instanceof Error ? e.message : 'Enregistrement impossible'
   }
 }
 
@@ -106,7 +152,7 @@ onMounted(() => {
 
     <section class="grid">
       <div class="card">
-        <h3>Nouvel abonnement</h3>
+        <h3>{{ editingSubId ? 'Modifier l’abonnement' : 'Nouvel abonnement' }}</h3>
         <form class="form" @submit.prevent="submit">
           <input v-model="form.name" class="input" placeholder="Nom (ex : Streaming)" required />
           <input v-model="form.amount" type="number" step="0.01" min="0.01" class="input" placeholder="Montant" required />
@@ -120,7 +166,10 @@ onMounted(() => {
             <option value="">Compte (facultatif)</option>
             <option v-for="acc in accounts" :key="acc.id" :value="acc.id">{{ acc.name }}</option>
           </select>
-          <button class="btn btn-main" type="submit">Créer</button>
+          <div class="btn-row">
+            <button class="btn btn-main" type="submit">{{ editingSubId ? 'Mettre à jour' : 'Créer' }}</button>
+            <button v-if="editingSubId" class="btn btn-ghost" type="button" @click="cancelEditSub">Annuler</button>
+          </div>
         </form>
       </div>
 
@@ -140,6 +189,17 @@ onMounted(() => {
                 <button v-if="occ.status !== 'paid'" class="btn btn-ghost small" @click="markPaid(occ.id)">Marquer payée</button>
               </li>
             </ul>
+            <div class="actions">
+              <template v-if="confirmSubId === sub.id">
+                <span class="muted confirm-q">Supprimer ? Les échéances à venir sont purgeées ; les dépenses déjà enregistrées sont conservées.</span>
+                <button class="btn btn-danger small" @click="removeSub(sub.id)">Oui, supprimer</button>
+                <button class="btn btn-ghost small" @click="confirmSubId = null">Non</button>
+              </template>
+              <template v-else>
+                <button class="btn btn-ghost small" title="Modifier cet abonnement" @click="startEditSub(sub)">Modifier</button>
+                <button class="btn btn-ghost small danger-text" title="Supprimer cet abonnement" @click="confirmSubId = sub.id">Supprimer</button>
+              </template>
+            </div>
           </li>
           <li v-if="subscriptions.length === 0" class="muted">Aucun abonnement — les échéances sont générées automatiquement jusqu'à 12 mois.</li>
         </ul>
@@ -166,6 +226,11 @@ h1 { font-size: 1.5rem; margin-bottom: 4px; }
 .st-overdue { color: var(--red); }
 .st-paid { color: var(--green); }
 .small { padding: 4px 9px; font-size: 0.72rem; }
+.actions { margin-top: 8px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.btn-row { display: flex; gap: 8px; }
+.confirm-q { white-space: normal; }
+.danger-text { color: var(--red); }
+.btn-danger { background: var(--red); color: #fff; border: none; }
 .muted { color: var(--txt-3); font-size: 0.82rem; }
 @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
 </style>

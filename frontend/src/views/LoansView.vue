@@ -51,6 +51,48 @@ const form = ref({
   start_date: new Date().toISOString().slice(0, 10),
 })
 
+// CRUD (correctif utilisateur) : édition + suppression avec confirmation.
+const editingLoanId = ref<string | null>(null)
+const confirmLoanId = ref<string | null>(null)
+
+function startEditLoan(loan: LoanRow): void {
+  editingLoanId.value = loan.id
+  confirmLoanId.value = null
+  form.value = {
+    name: loan.name,
+    type: loan.type,
+    capital_initial: String(Number(loan.capital_initial)),
+    interest_rate: String(Number(loan.interest_rate)),
+    duration_months: String(loan.duration_months),
+    start_date: '', // la date de début n'est pas renvoyée par l'API index : on la redemande.
+  }
+}
+
+function cancelEditLoan(): void {
+  editingLoanId.value = null
+  form.value = {
+    name: '',
+    type: 'pret_immobilier',
+    capital_initial: '',
+    interest_rate: '',
+    duration_months: '',
+    start_date: new Date().toISOString().slice(0, 10),
+  }
+}
+
+async function removeLoan(id: string): Promise<void> {
+  error.value = null
+  try {
+    await api.delete(`/loans/${id}`)
+    confirmLoanId.value = null
+    if (editingLoanId.value === id) cancelEditLoan()
+    if (expanded.value === id) { expanded.value = null }
+    await load()
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : 'Suppression impossible'
+  }
+}
+
 async function load(): Promise<void> {
   error.value = null
   try {
@@ -64,21 +106,29 @@ async function load(): Promise<void> {
 async function submit(): Promise<void> {
   error.value = null
   try {
-    await api.post('/loans', {
+    const body: Record<string, unknown> = {
       name: form.value.name,
       type: form.value.type,
       capital_initial: String(Number(form.value.capital_initial)),
       interest_rate: String(Number(form.value.interest_rate)),
       duration_months: Number(form.value.duration_months),
       start_date: form.value.start_date,
-    })
+    }
+
+    if (editingLoanId.value) {
+      await api.patch(`/loans/${editingLoanId.value}`, body)
+    } else {
+      await api.post('/loans', body)
+    }
+
+    editingLoanId.value = null
     form.value.name = ''
     form.value.capital_initial = ''
     form.value.interest_rate = ''
     form.value.duration_months = ''
     await load()
   } catch (e) {
-    error.value = e instanceof Error ? e.message : 'Création impossible'
+    error.value = e instanceof Error ? e.message : 'Enregistrement impossible'
   }
 }
 
@@ -117,7 +167,7 @@ onMounted(() => {
 
     <section class="grid">
       <div class="card">
-        <h3>Nouveau crédit</h3>
+        <h3>{{ editingLoanId ? 'Modifier le crédit' : 'Nouveau crédit' }}</h3>
         <form class="form" @submit.prevent="submit">
           <input v-model="form.name" class="input" placeholder="Nom (ex : Prêt immobilier)" required />
           <select v-model="form.type" class="input">
@@ -130,7 +180,10 @@ onMounted(() => {
           <input v-model="form.interest_rate" type="number" step="0.01" min="0" max="100" class="input" placeholder="Taux annuel (%)" required />
           <input v-model="form.duration_months" type="number" min="1" max="1200" class="input" placeholder="Durée (mois)" required />
           <input v-model="form.start_date" type="date" class="input" required />
-          <button class="btn btn-main" type="submit">Créer</button>
+          <div class="btn-row">
+            <button class="btn btn-main" type="submit">{{ editingLoanId ? 'Mettre à jour' : 'Créer' }}</button>
+            <button v-if="editingLoanId" class="btn btn-ghost" type="button" @click="cancelEditLoan">Annuler</button>
+          </div>
         </form>
       </div>
 
@@ -151,6 +204,17 @@ onMounted(() => {
             <button class="btn btn-ghost small" @click="toggleSchedule(loan.id)">
               {{ expanded === loan.id ? 'Masquer' : 'Voir' }} l'échéancier
             </button>
+            <div class="actions">
+              <template v-if="confirmLoanId === loan.id">
+                <span class="muted confirm-q">Supprimer ce crédit ?</span>
+                <button class="btn btn-danger small" @click="removeLoan(loan.id)">Oui, supprimer</button>
+                <button class="btn btn-ghost small" @click="confirmLoanId = null">Non</button>
+              </template>
+              <template v-else>
+                <button class="btn btn-ghost small" title="Modifier ce crédit" @click="startEditLoan(loan)">Modifier</button>
+                <button class="btn btn-ghost small danger-text" title="Supprimer ce crédit" @click="confirmLoanId = loan.id">Supprimer</button>
+              </template>
+            </div>
           </li>
           <li v-if="loans.length === 0" class="muted">Aucun crédit enregistré.</li>
         </ul>
@@ -195,6 +259,11 @@ h1 { font-size: 1.5rem; margin-bottom: 4px; }
 .row-head { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 6px; flex-wrap: wrap; }
 .stats { display: flex; gap: 14px; flex-wrap: wrap; font-size: 0.85rem; color: var(--txt-2); margin-bottom: 8px; }
 .small { padding: 6px 12px; font-size: 0.78rem; }
+.actions { margin-top: 8px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.btn-row { display: flex; gap: 8px; }
+.confirm-q { white-space: nowrap; }
+.danger-text { color: var(--red); }
+.btn-danger { background: var(--red); color: #fff; border: none; }
 .schedule { margin-top: 16px; overflow-x: auto; }
 .breakdown { margin: -6px 0 10px; font-size: 0.8rem; }
 table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }

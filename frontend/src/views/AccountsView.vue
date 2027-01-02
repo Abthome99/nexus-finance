@@ -1,8 +1,15 @@
 <script setup lang="ts">
+/**
+ * Comptes — refonte v2 lot 2 « Premium Glass ».
+ * Logique STRICTEMENT conservée (règle 11) : /accounts via asList, création avec solde initial
+ * facultatif, libellés FR des types. Soldes calculés depuis les écritures comptables côté serveur.
+ */
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { api, asList } from '../api/client'
 import { fmtEur } from '../utils/format'
+import PageHeader from '../components/ui/PageHeader.vue'
+import EmptyState from '../components/ui/EmptyState.vue'
 
 interface AccountRow {
   id: string
@@ -70,14 +77,16 @@ onMounted(() => {
 
 <template>
   <div class="page">
-    <h1>Comptes financiers</h1>
-    <p class="sub">Soldes calculés depuis les écritures comptables (journal_lines) — jamais de solde saisi deux fois.</p>
+    <PageHeader
+      title="Comptes financiers"
+      subtitle="Soldes calculés depuis les écritures comptables (journal_lines) — jamais de solde saisi deux fois."
+    />
 
     <p v-if="error" class="error-msg">{{ error }}</p>
 
-    <section class="grid">
+    <section class="grid split">
       <div class="card">
-        <h3>Nouveau compte</h3>
+        <div class="section-title">Nouveau compte</div>
         <form class="form" @submit.prevent="submit">
           <input v-model="form.name" class="input" placeholder="Nom (ex : Compte courant)" required />
           <select v-model="form.type" class="input">
@@ -98,33 +107,32 @@ onMounted(() => {
       </div>
 
       <div class="card">
-        <h3>Comptes ({{ accounts.length }})</h3>
-        <ul class="list">
-          <li v-for="acc in accounts" :key="acc.id" class="row">
-            <div class="row-head">
+        <div class="section-title">Comptes ({{ accounts.length }})</div>
+        <ul v-if="accounts.length" class="row-list acc-rows">
+          <li v-for="acc in accounts" :key="acc.id">
+            <div class="acc-info">
               <strong>{{ acc.name }}</strong>
-              <span class="muted">{{ TYPE_LABELS_FR[acc.type] ?? acc.type }} · {{ acc.currency }}</span>
+              <div class="hint">{{ TYPE_LABELS_FR[acc.type] ?? acc.type }} · {{ acc.currency }}</div>
             </div>
             <div class="balance">{{ fmtEur(acc.balance ?? '0') }}</div>
           </li>
-          <li v-if="accounts.length === 0" class="muted">Aucun compte — créez-en un pour saisir des transactions.</li>
         </ul>
+        <EmptyState
+          v-else
+          icon="🏦"
+          title="Aucun compte"
+          message="Créez un compte pour saisir des transactions — les soldes sont calculés depuis les écritures."
+        />
       </div>
     </section>
   </div>
 </template>
 
 <style scoped>
-.page { max-width: 1100px; margin: 0 auto; padding: 24px; }
-h1 { font-size: 1.5rem; margin-bottom: 4px; }
-.sub { color: var(--txt-3); font-size: 0.82rem; margin-bottom: 18px; }
-.grid { display: grid; grid-template-columns: 1fr 1.6fr; gap: 16px; }
-.card h3 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--txt-3); margin-bottom: 12px; }
-.form { display: flex; flex-direction: column; gap: 9px; }
-.list { list-style: none; display: flex; flex-direction: column; gap: 10px; }
-.row { padding: 10px 0; border-bottom: 1px solid var(--glass-border); }
-.row-head { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-.balance { margin-top: 6px; font-size: 1.15rem; font-weight: 800; }
-.muted { color: var(--txt-3); font-size: 0.82rem; }
-@media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+.split { grid-template-columns: 1fr 1.6fr; }
+@media (max-width: 900px) { .split { grid-template-columns: 1fr; } }
+
+.acc-rows > li { justify-content: space-between; gap: 12px; }
+.acc-info { min-width: 0; }
+.balance { font-size: 1.15rem; font-weight: 800; flex-shrink: 0; }
 </style>

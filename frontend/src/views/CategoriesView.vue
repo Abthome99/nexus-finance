@@ -1,7 +1,14 @@
 <script setup lang="ts">
+/**
+ * Catégories — refonte v2 lot 2 « Premium Glass ».
+ * Logique STRICTEMENT conservée (règle 11) : /categories via asList, création nom/type/couleur/icône.
+ * (Correction coquille au passage dans le sous-titre : « budgets,rapports » → « budgets, rapports ».)
+ */
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { api, asList } from '../api/client'
+import PageHeader from '../components/ui/PageHeader.vue'
+import EmptyState from '../components/ui/EmptyState.vue'
 
 interface CategoryRow {
   id: string
@@ -51,14 +58,16 @@ onMounted(() => {
 
 <template>
   <div class="page">
-    <h1>Catégories</h1>
-    <p class="sub">Catégories personnelles du foyer — elles structurent budgets,rapports et classements (avec la ligne « Sans catégorie »).</p>
+    <PageHeader
+      title="Catégories"
+      subtitle="Catégories personnelles du foyer — elles structurent budgets, rapports et classements (avec la ligne « Sans catégorie »)."
+    />
 
     <p v-if="error" class="error-msg">{{ error }}</p>
 
-    <section class="grid">
+    <section class="grid split">
       <div class="card">
-        <h3>Nouvelle catégorie</h3>
+        <div class="section-title">Nouvelle catégorie</div>
         <form class="form" @submit.prevent="submit">
           <input v-model="form.name" class="input" placeholder="Nom (ex : Courses)" required />
           <select v-model="form.type" class="input">
@@ -72,30 +81,29 @@ onMounted(() => {
       </div>
 
       <div class="card">
-        <h3>Catégories ({{ categories.length }})</h3>
-        <ul class="list">
-          <li v-for="cat in categories" :key="cat.id" class="row">
+        <div class="section-title">Catégories ({{ categories.length }})</div>
+        <ul v-if="categories.length" class="row-list cat-rows">
+          <li v-for="cat in categories" :key="cat.id">
             <span class="dot" :style="{ background: cat.color ?? 'var(--cyan)' }"></span>
             <strong>{{ cat.name }}</strong>
-            <span class="muted">{{ cat.type }}{{ cat.icon ? ` · ${cat.icon}` : '' }}</span>
+            <span class="hint cat-meta">{{ cat.type }}{{ cat.icon ? ` · ${cat.icon}` : '' }}</span>
           </li>
-          <li v-if="categories.length === 0" class="muted">Aucune catégorie — les transactions sans catégorie apparaissent sous « Sans catégorie » dans les rapports.</li>
         </ul>
+        <EmptyState
+          v-else
+          icon="🏷️"
+          title="Aucune catégorie"
+          message="Les transactions sans catégorie apparaîtront sous « Sans catégorie » dans les rapports."
+        />
       </div>
     </section>
   </div>
 </template>
 
 <style scoped>
-.page { max-width: 1100px; margin: 0 auto; padding: 24px; }
-h1 { font-size: 1.5rem; margin-bottom: 4px; }
-.sub { color: var(--txt-3); font-size: 0.82rem; margin-bottom: 18px; }
-.grid { display: grid; grid-template-columns: 1fr 1.6fr; gap: 16px; }
-.card h3 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--txt-3); margin-bottom: 12px; }
-.form { display: flex; flex-direction: column; gap: 9px; }
-.list { list-style: none; display: flex; flex-direction: column; gap: 8px; }
-.row { display: flex; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--glass-border); }
+.split { grid-template-columns: 1fr 1.6fr; }
+@media (max-width: 900px) { .split { grid-template-columns: 1fr; } }
+
 .dot { width: 12px; height: 12px; border-radius: 999px; flex-shrink: 0; }
-.muted { color: var(--txt-3); font-size: 0.8rem; margin-left: auto; }
-@media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+.cat-meta { margin-left: auto; }
 </style>

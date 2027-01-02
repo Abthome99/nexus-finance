@@ -1,7 +1,16 @@
 <script setup lang="ts">
+/**
+ * Transactions — refonte v2 lot 2 « Premium Glass ».
+ * Logique STRICTEMENT conservée (règle 11) : mêmes appels API (/transactions, /accounts via asList),
+ * même formulaire (virements internes non comptés comme dépenses/revenus), mêmes totaux calculés
+ * côté client sur les transactions chargées. Seuls le gabarit et les classes changent.
+ */
 import { onMounted, ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { api, asList } from '../api/client'
+import PageHeader from '../components/ui/PageHeader.vue'
+import StatCard from '../components/ui/StatCard.vue'
+import EmptyState from '../components/ui/EmptyState.vue'
 
 interface Account { id: string; name: string; type: string; balance?: string }
 interface Tx {
@@ -97,20 +106,23 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="tx-page">
-
-    <div class="totals-strip">
-      Revenus : <b class="up">{{ fmt(String(totalRevenus)) }}</b> ·
-      Dépenses : <b class="down">{{ fmt(String(totalDepenses)) }}</b>
-      <span class="muted-note">(sur les transactions chargées)</span>
-    </div>
+  <div class="page">
+    <PageHeader
+      title="Transactions"
+      subtitle="Saisie et historique du foyer. Les virements internes ne sont jamais comptés comme dépenses/revenus."
+    />
 
     <p v-if="error" class="error-msg">{{ error }}</p>
-    <p v-if="loading" class="muted">Chargement…</p>
+    <p v-if="loading" class="hint">Chargement…</p>
 
-    <section class="grid">
+    <div class="grid grid-2">
+      <StatCard label="Revenus (transactions chargées)" :value="fmt(String(totalRevenus))" accent="up" />
+      <StatCard label="Dépenses (transactions chargées)" :value="fmt(String(totalDepenses))" accent="down" />
+    </div>
+
+    <section class="grid split mt-16">
       <div class="card">
-        <h3>Nouvelle transaction</h3>
+        <div class="section-title">Nouvelle transaction</div>
         <form class="form" @submit.prevent="submit">
           <select v-model="form.type" class="input">
             <option value="depense">Dépense</option>
@@ -132,38 +144,37 @@ onMounted(() => {
           <input v-model="form.category" class="input" placeholder="Catégorie (facultatif)" />
           <button class="btn btn-main" type="submit" :disabled="!form.account_id || !form.amount">Enregistrer</button>
         </form>
-        <p class="hint">Chaque transaction génère une écriture comptable équilibrée (partie double, décimaux).</p>
+        <p class="hint mt-16">Chaque transaction génère une écriture comptable équilibrée (partie double, décimaux).</p>
       </div>
 
       <div class="card">
-        <h3>Dernières transactions</h3>
-        <ul class="list">
-          <li v-for="tx in transactions.slice(0, 20)" :key="tx.id" class="row">
+        <div class="section-title">Dernières transactions</div>
+        <ul v-if="transactions.length" class="row-list tx-rows">
+          <li v-for="tx in transactions.slice(0, 20)" :key="tx.id">
             <span class="desc">{{ tx.description || tx.type }}</span>
-            <span :class="tx.type === 'depense' ? 'down' : 'up'">{{ tx.type === 'depense' ? '−' : '+' }}{{ fmt(tx.amount) }}</span>
-            <span class="date">{{ tx.entry_date }}</span>
+            <span class="tx-meta">
+              <span class="hint">{{ tx.entry_date }}</span>
+              <b :class="tx.type === 'depense' ? 'down' : 'up'">{{ tx.type === 'depense' ? '−' : '+' }}{{ fmt(tx.amount) }}</b>
+            </span>
           </li>
-          <li v-if="transactions.length === 0" class="muted">Aucune transaction — la liste affiche uniquement les données réelles du foyer.</li>
         </ul>
+        <EmptyState
+          v-else
+          icon="🧾"
+          title="Aucune transaction"
+          message="La liste n'affiche que des données réelles du foyer — saisissez-en une pour commencer."
+        />
       </div>
     </section>
   </div>
 </template>
 
 <style scoped>
-.tx-page { max-width: 1100px; margin: 0 auto; padding: 24px; }
-.totals-strip { display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; font-size: 0.88rem; color: var(--txt-2); margin-bottom: 14px; }
-.muted-note { color: var(--txt-3); font-size: 0.75rem; }
-.up { color: var(--green); }
-.down { color: var(--red); }
-.grid { display: grid; grid-template-columns: 1fr 1.4fr; gap: 16px; }
-.card h3 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--txt-3); margin-bottom: 12px; }
-.form { display: flex; flex-direction: column; gap: 9px; }
-.hint { margin-top: 10px; font-size: 0.72rem; color: var(--txt-3); }
-.list { list-style: none; display: flex; flex-direction: column; gap: 6px; max-height: 480px; overflow-y: auto; }
-.row { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: baseline; padding: 7px 0; border-bottom: 1px solid var(--glass-border); font-size: 0.88rem; }
-.desc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.date { color: var(--txt-3); font-size: 0.75rem; }
-.muted { color: var(--txt-3); font-size: 0.85rem; }
-@media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+.split { grid-template-columns: 1fr 1.4fr; }
+@media (max-width: 900px) { .split { grid-template-columns: 1fr; } }
+
+.tx-rows { flex-direction: column; }
+.tx-rows > li { justify-content: space-between; gap: 12px; }
+.desc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--txt); font-weight: 600; }
+.tx-meta { display: flex; align-items: baseline; gap: 12px; flex-shrink: 0; }
 </style>

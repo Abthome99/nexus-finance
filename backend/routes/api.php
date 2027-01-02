@@ -61,6 +61,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/transactions', [TransactionController::class, 'index']);
     Route::post('/transactions', [TransactionController::class, 'store']);
     Route::get('/transactions/trash', [TransactionController::class, 'trash']);
+    Route::get('/transactions/stats', [TransactionController::class, 'stats']); // indicateurs §9 (mêmes filtres que la liste)
     Route::patch('/transactions/{transaction}', [TransactionController::class, 'update']);
     Route::delete('/transactions/{transaction}', [TransactionController::class, 'destroy']);
     Route::post('/transactions/{transaction}/restore', [TransactionController::class, 'restore']);

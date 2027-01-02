@@ -24,61 +24,7 @@ class TransactionController
         $user = $request->user();
         $household = $this->resolver->resolveForUser($request, $user);
 
-        $query = Transaction::query()->where('household_id', $household->id);
-
-        // project_id (§4A volet 7) — conservé.
-        if ($request->filled('project_id')) {
-            $query->where('project_id', $request->query('project_id'));
-        }
-
-        // Recherche texte : libellé (description) ou catégorie (§5).
-        $search = trim((string) $request->query('search', ''));
-        if ($search !== '') {
-            $query->where(function ($q) use ($search): void {
-                $q->where('description', 'ILIKE', '%'.$search.'%')
-                    ->orWhere('category', 'ILIKE', '%'.$search.'%');
-            });
-        }
-
-        // Période + mois/année (§5).
-        if ($request->filled('from')) {
-            $query->where('entry_date', '>=', substr((string) $request->query('from'), 0, 10));
-        }
-        if ($request->filled('to')) {
-            $query->where('entry_date', '<=', substr((string) $request->query('to'), 0, 10));
-        }
-        if ($request->filled('month') && $request->filled('year')) {
-            $m = str_pad((string) $request->query('month'), 2, '0', STR_PAD_LEFT);
-            $query->whereRaw("TO_CHAR(entry_date, 'YYYY-MM') = ? ", [$request->query('year').'-'.$m]);
-        }
-
-        // Compte / catégorie / type / origine (source) / statut (§5, §1).
-        if ($request->filled('account_id')) {
-            $query->where(function ($q) use ($request): void {
-                $q->where('account_id', $request->query('account_id'))
-                    ->orWhere('account_id_to', $request->query('account_id'));
-            });
-        }
-        if ($request->filled('category')) {
-            $query->where('category', $request->query('category'));
-        }
-        if ($request->filled('type') && in_array($request->query('type'), Transaction::TYPES, true)) {
-            $query->where('type', $request->query('type'));
-        }
-        if ($request->filled('source')) { // origine : manual | csv_import | pdf_import
-            $query->where('source', $request->query('source'));
-        }
-        if ($request->filled('status') && in_array($request->query('status'), ['validee', 'a_valider'], true)) {
-            $query->where('status', $request->query('status'));
-        }
-
-        // Montant min / max (§5).
-        if ($request->filled('amount_min') && is_numeric($request->query('amount_min'))) {
-            $query->where('amount', '>=', (float) $request->query('amount_min'));
-        }
-        if ($request->filled('amount_max') && is_numeric($request->query('amount_max'))) {
-            $query->where('amount', '<=', (float) $request->query('amount_max'));
-        }
+        $query = $this->applyFilters(Transaction::query(), $request, $household);
 
         // Tri whitelisté (anti-injection) : date | montant | catégorie | type (§1).
         $sortMap = ['date' => 'entry_date', 'amount' => 'amount', 'category' => 'category', 'type' => 'type'];
@@ -97,15 +43,18 @@ class TransactionController
         // sinon liste complète (rétrocompatibilité : les assertions existantes lisent ->json('data')).
         $perPage = (int) $request->query('per_page', 0);
         if ($perPage > 0) {
-            $paginated = $query->paginate(max(1, min($perPage, 200)), ['page' => max(1, (int) $request->query('page', 1))]);
+            $perPage = max(1, min($perPage, 200));
+            $page = max(1, (int) $request->query('page', 1));
+            $total = (clone $query)->count();
+            $items = $query->forPage($page, $perPage)->get();
 
             return response()->json([
-                'data' => $paginated->items(),
+                'data' => $items,
                 'meta' => [
-                    'total' => $paginated->total(),
-                    'per_page' => $paginated->perPage(),
-                    'current_page' => $paginated->currentPage(),
-                    'last_page' => $paginated->lastPage(),
+                    'total' => $total,
+                    'per_page' => $perPage,
+                    'current_page' => $page,
+                    'last_page' => (int) max(1, (int) ceil($total / $perPage)),
                 ],
             ]);
         }
@@ -261,5 +210,107 @@ class TransactionController
             ->get();
 
         return response()->json(['data' => $transactions]);
+    }
+
+    /** Indicateurs financiers sur la période filtrée (§9) — évoluent selon les mêmes filtres que index(). */
+    public function stats(Request $request): \Illuminate\Http\JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $household = $this->resolver->resolveForUser($request, $user);
+
+        $rows = $this->applyFilters(Transaction::query(), $request, $household)->get(['type', 'amount', 'category']);
+
+        $income = '0';
+        $expense = '0';
+        $uncategorized = 0;
+        $byCategory = [];
+        foreach ($rows as $row) {
+            $cat = trim((string) ($row->category ?? ''));
+            if ($cat === '') {
+                $uncategorized++; // transactions non catégorisées (tous types) (§9)
+            }
+            if (in_array($row->type, ['revenu', 'remboursement'], true)) {
+                // remboursement compté en revenus — convention alignée Dashboard/Reports (§10 cohérence).
+                $income = bcadd($income, (string) $row->amount, 4);
+            } elseif ($row->type === 'depense') {
+                $expense = bcadd($expense, (string) $row->amount, 4);
+                $key = $cat !== '' ? $cat : '(non catégorisé)';
+                $byCategory[$key] = bcadd($byCategory[$key] ?? '0', (string) $row->amount, 4);
+            }
+            // virement EXCLU des revenus/dépenses (neutre pour le résultat — §10, aucune double comptabilisation).
+        }
+
+        arsort($byCategory);
+        $top = [];
+        foreach (array_slice($byCategory, 0, 20, true) as $name => $total) {
+            $top[] = ['category' => (string) $name, 'total' => (string) $total];
+        }
+
+        return response()->json(['data' => [
+            'total' => count($rows),
+            'income' => $income,
+            'expense' => $expense,
+            'net' => bcsub($income, $expense, 4),
+            'uncategorized_count' => $uncategorized,
+            'expenses_by_category' => $top,
+        ]]);
+    }
+
+    /** Filtres + recherche partagés entre index() et stats() — source de vérité unique (§5). */
+    private function applyFilters(\Illuminate\Database\Eloquent\Builder $query, Request $request, \App\Modules\Workspaces\Models\Household $household): \Illuminate\Database\Eloquent\Builder
+    {
+        $query->where('household_id', $household->id);
+
+        if ($request->filled('project_id')) {
+            $query->where('project_id', $request->query('project_id'));
+        }
+
+        $search = trim((string) $request->query('search', ''));
+        if ($search !== '') {
+            $query->where(function ($q) use ($search): void {
+                $q->where('description', 'ILIKE', '%'.$search.'%')
+                    ->orWhere('category', 'ILIKE', '%'.$search.'%');
+            });
+        }
+
+        if ($request->filled('from')) {
+            $query->where('entry_date', '>=', substr((string) $request->query('from'), 0, 10));
+        }
+        if ($request->filled('to')) {
+            $query->where('entry_date', '<=', substr((string) $request->query('to'), 0, 10));
+        }
+        if ($request->filled('month') && $request->filled('year')) {
+            $m = str_pad((string) $request->query('month'), 2, '0', STR_PAD_LEFT);
+            $query->whereRaw("TO_CHAR(entry_date, 'YYYY-MM') = ? ", [$request->query('year').'-'.$m]);
+        }
+
+        if ($request->filled('account_id')) {
+            $query->where(function ($q) use ($request): void {
+                $q->where('account_id', $request->query('account_id'))
+                    ->orWhere('account_id_to', $request->query('account_id'));
+            });
+        }
+        if ($request->filled('category')) {
+            $query->where('category', $request->query('category'));
+        }
+        if ($request->filled('type') && in_array($request->query('type'), Transaction::TYPES, true)) {
+            $query->where('type', $request->query('type'));
+        }
+        if ($request->filled('source')) { // origine : manual | csv_import | pdf_import (§1)
+            $query->where('source', $request->query('source'));
+        }
+        if ($request->filled('status') && in_array($request->query('status'), ['validee', 'a_valider'], true)) {
+            $query->where('status', $request->query('status'));
+        }
+
+        if ($request->filled('amount_min') && is_numeric($request->query('amount_min'))) {
+            $query->where('amount', '>=', (float) $request->query('amount_min'));
+        }
+        if ($request->filled('amount_max') && is_numeric($request->query('amount_max'))) {
+            $query->where('amount', '<=', (float) $request->query('amount_max'));
+        }
+
+        return $query;
     }
 }

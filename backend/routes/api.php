@@ -10,6 +10,7 @@ use App\Modules\Automation\Http\Controllers\AutomationController;
 use App\Modules\Exports\Http\Controllers\ExportController;
 use App\Modules\Family\Http\Controllers\FamilyController;
 use App\Modules\Forecasts\Http\Controllers\ForecastController;
+use App\Modules\Forecasts\Http\Controllers\RecurrenceController;
 use App\Modules\Imports\Http\Controllers\ImportController;
 use App\Modules\Investments\Http\Controllers\InvestmentController;
 use App\Modules\Loans\Http\Controllers\LoanController;
@@ -112,6 +113,12 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Prévisions financières (Module 13)
     Route::get('/forecasts', [ForecastController::class, 'show']);
+    // Rubrique « Prévisions » (§1–§9) : payload riche + détection/CRUD des récurrences (§4).
+    Route::get('/forecasts/overview', [ForecastController::class, 'overview']);
+    Route::post('/forecasts/recurrences/detect', [RecurrenceController::class, 'detect']);
+    Route::get('/forecasts/recurrences', [RecurrenceController::class, 'index']);
+    Route::patch('/forecasts/recurrences/{recurrence}', [RecurrenceController::class, 'update']);
+    Route::delete('/forecasts/recurrences/{recurrence}', [RecurrenceController::class, 'destroy']);
 
     // Dashboard Cockpit (Module 19) — KPIs réels + analytique complète (graphiques, alertes, prévisions).
     Route::get('/dashboard', [DashboardController::class, 'show']);

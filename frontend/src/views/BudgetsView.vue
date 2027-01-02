@@ -2,7 +2,6 @@
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { api, asList } from '../api/client'
-import NavBar from '../components/NavBar.vue'
 import { fmtEur, pctTone } from '../utils/format'
 
 interface TrackedBudget {
@@ -67,7 +66,6 @@ onMounted(() => {
 
 <template>
   <div class="page">
-    <NavBar />
     <h1>Budgets</h1>
     <p class="sub">Consommation réelle calculée côté serveur (bcmath) — jamais de données inventées.</p>
 

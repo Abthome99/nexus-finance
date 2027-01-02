@@ -2,7 +2,6 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { api, asList } from '../api/client'
-import NavBar from '../components/NavBar.vue'
 import { fmtEur } from '../utils/format'
 
 // Contrats vérifiés côté backend (ProjectTest, 11 tests) — jamais d'interfaces inventées.
@@ -627,7 +626,6 @@ onMounted(() => {
 
 <template>
   <div class="page">
-    <NavBar />
     <h1>Projets</h1>
     <p class="sub">Suivi budgétaire et planning — progression réelle calculée depuis les tâches, budget prévisionnel comparé aux dépenses rattachées (jamais de valeur inventée).</p>
 

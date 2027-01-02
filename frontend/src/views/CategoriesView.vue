@@ -2,7 +2,6 @@
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { api, asList } from '../api/client'
-import NavBar from '../components/NavBar.vue'
 
 interface CategoryRow {
   id: string
@@ -52,7 +51,6 @@ onMounted(() => {
 
 <template>
   <div class="page">
-    <NavBar />
     <h1>Catégories</h1>
     <p class="sub">Catégories personnelles du foyer — elles structurent budgets,rapports et classements (avec la ligne « Sans catégorie »).</p>
 

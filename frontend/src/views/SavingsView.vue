@@ -2,7 +2,6 @@
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { api, asList } from '../api/client'
-import NavBar from '../components/NavBar.vue'
 import { fmtEur, pctTone } from '../utils/format'
 
 interface GoalProgress {
@@ -89,7 +88,6 @@ onMounted(() => {
 
 <template>
   <div class="page">
-    <NavBar />
     <h1>Épargne & objectifs</h1>
     <p class="sub">Solde = dépôts − retraits (bcmath). Le retrait au-delà du solde est refusé par le serveur.</p>
 

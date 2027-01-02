@@ -2,7 +2,6 @@
 import { onMounted, ref, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import { api } from '../api/client'
-import NavBar from '../components/NavBar.vue'
 
 interface ChatMessage {
   role: 'user' | 'assistant'
@@ -80,7 +79,6 @@ onMounted(() => {
 
 <template>
   <div class="page">
-    <NavBar />
     <h1>Assistant IA</h1>
     <p class="sub">Moteur local Ollama uniquement — contexte lecture seule construit par le backend, aucune donnée vers le cloud. Si le moteur est absent, l'assistant le dit honnêtement au lieu d'inventer.</p>
 

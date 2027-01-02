@@ -2,7 +2,6 @@
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { api } from '../api/client'
-import NavBar from '../components/NavBar.vue'
 import { fmtEur } from '../utils/format'
 
 interface Assumptions {
@@ -61,7 +60,6 @@ onMounted(() => {
 
 <template>
   <div class="page">
-    <NavBar />
     <h1>Prévisions 7 / 30 / 60 / 90 jours</h1>
     <p class="sub">Projection par moyenne mobile sur les mois réels — hypothèses affichées, incertitude signalée honnêtement.</p>
 

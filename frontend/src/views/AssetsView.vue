@@ -2,7 +2,6 @@
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { api, asList } from '../api/client'
-import NavBar from '../components/NavBar.vue'
 import { fmtEur } from '../utils/format'
 
 interface AssetRow {
@@ -88,7 +87,6 @@ onMounted(() => {
 
 <template>
   <div class="page">
-    <NavBar />
     <h1>Patrimoine — actifs</h1>
     <p class="sub">Valeurs saisies ou importées, source tracée (manuelle / importée / estimée) — jamais de valorisation inventée.</p>
 

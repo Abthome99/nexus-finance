@@ -1,8 +1,17 @@
 <script setup lang="ts">
+/**
+ * Dashboard — migrated to refonte v2 « Premium Glass » (lot 1).
+ * SAME API CONTRACT: GET /dashboard → { data: DashboardData } (backend untouched, rule 11).
+ * Only real data is displayed — never fabricated figures (no chart series endpoint exists yet;
+ * ECharts charts arrive in lot 4 fed by real endpoints, e.g. /reports/summary).
+ */
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { api } from '../api/client'
-import NavBar from '../components/NavBar.vue'
+import PageHeader from '../components/ui/PageHeader.vue'
+import StatCard from '../components/ui/StatCard.vue'
+import ProgressBar from '../components/ui/ProgressBar.vue'
+import EmptyState from '../components/ui/EmptyState.vue'
 
 interface DashboardData {
   total_balance: string
@@ -22,6 +31,19 @@ const error = ref<string | null>(null)
 function fmt(amount: string): string {
   const n = Number(amount)
   return new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(Number.isFinite(n) ? n : 0)
+}
+
+/** Tonalité badge dérivée de la chaîne réelle retournée par le serveur (jamais inventée). */
+function alertTone(alert: string): 'badge-red' | 'badge-amber' | 'badge-blue' {
+  const a = alert.toLowerCase()
+  if (a.includes('dépass') || a.includes('depass')) return 'badge-red'
+  if (a.includes('proche') || a.includes('attention') || a.includes('90') || a.includes('seuil')) return 'badge-amber'
+  return 'badge-blue'
+}
+
+function percentOf(alert: string): number {
+  const n = Number(alert)
+  return Number.isFinite(n) ? n : 0
 }
 
 async function load(): Promise<void> {
@@ -44,59 +66,53 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="dash">
-    <NavBar />
+  <div class="page">
+    <PageHeader
+      title="Dashboard"
+      subtitle="Données réelles du foyer — jamais de donnée inventée. Montants en décimal (bcmath côté serveur)."
+    />
 
     <p v-if="error" class="error-msg">{{ error }}</p>
+    <p v-else-if="!data" class="hint">Chargement…</p>
 
-    <section class="kpis" v-if="data">
-      <div class="card kpi"><h3>Solde total</h3><div class="value">{{ fmt(data.total_balance) }}</div></div>
-      <div class="card kpi"><h3>Revenus du mois</h3><div class="value up">{{ fmt(data.income_this_month) }}</div></div>
-      <div class="card kpi"><h3>Dépenses du mois</h3><div class="value down">{{ fmt(data.expense_this_month) }}</div></div>
-      <div class="card kpi"><h3>Reste à vivre</h3><div class="value">{{ fmt(data.reste_a_vivre) }}</div>
-        <div class="sub">Charges fixes : {{ fmt(data.fixed_charges_this_month) }}</div>
+    <template v-else>
+      <div class="grid grid-4">
+        <StatCard label="Solde total" :value="fmt(data.total_balance)" />
+        <StatCard label="Revenus du mois" :value="fmt(data.income_this_month)" accent="up" />
+        <StatCard label="Dépenses du mois" :value="fmt(data.expense_this_month)" accent="down" />
+        <StatCard label="Reste à vivre" :value="fmt(data.reste_a_vivre)">
+          <div class="hint">Charges fixes : {{ fmt(data.fixed_charges_this_month) }}</div>
+        </StatCard>
       </div>
-    </section>
 
-    <section class="grid" v-if="data">
-      <div class="card">
-        <h3>Alertes budgets</h3>
-        <ul v-if="data.budget_alerts.length">
-          <li v-for="(alert, i) in data.budget_alerts" :key="i">
-            {{ alert.name }} — {{ alert.percent }} % ({{ alert.alert }})
-          </li>
-        </ul>
-        <p v-else class="muted">Aucune alerte — tout est sous contrôle.</p>
-      </div>
-      <div class="card">
-        <h3>Épargne cumulée</h3>
-        <div class="value">{{ fmt(data.savings_total) }}</div>
-      </div>
-    </section>
+      <div class="grid grid-2 mt-16">
+        <div class="card">
+          <div class="section-title">Alertes budgets</div>
+          <ul v-if="data.budget_alerts.length" class="alert-list">
+            <li v-for="(a, i) in data.budget_alerts" :key="i">
+              <div class="alert-row">
+                <span class="badge" :class="alertTone(a.alert)">{{ a.name }}</span>
+                <b>{{ percentOf(a.percent) }} %</b>
+              </div>
+              <ProgressBar :percent="percentOf(a.percent)" :tone="alertTone(a.alert) === 'badge-red' ? 'warn' : 'grad'" />
+              <div class="hint">{{ a.alert }}</div>
+            </li>
+          </ul>
+          <EmptyState v-else icon="✅" title="Aucune alerte" message="Tout est sous contrôle." />
+        </div>
 
-    <footer class="foot">
-      Données réelles du foyer — jamais de donnée inventée. Montants en décimal (bcmath côté serveur).
-    </footer>
+        <div class="card">
+          <div class="section-title">Épargne cumulée</div>
+          <div class="big-value">{{ fmt(data.savings_total) }}</div>
+          <div class="hint mt-16">Montant réel du foyer (décimal serveur). Graphiques ECharts : lot 4, alimentés par des séries réelles uniquement.</div>
+        </div>
+      </div>
+    </template>
   </div>
 </template>
 
 <style scoped>
-.dash { max-width: 1100px; margin: 0 auto; padding: 24px; }
-.topbar { display: flex; align-items: center; gap: 12px; margin-bottom: 22px; flex-wrap: wrap; }
-.brand { font-weight: 800; font-size: 1.1rem; display: flex; align-items: center; gap: 8px; }
-.brand .mark { width: 30px; height: 30px; border-radius: 9px; background: var(--grad-main); display: grid; place-items: center; color: #fff; }
-.brand b { background: var(--grad-main); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.household { padding: 6px 14px; border-radius: 999px; background: var(--glass); border: 1px solid var(--glass-border); font-size: 0.85rem; color: var(--txt-2); }
-.kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 18px; }
-.kpi h3 { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--txt-3); margin-bottom: 8px; }
-.value { font-size: 1.6rem; font-weight: 800; }
-.value.up { color: var(--green); }
-.value.down { color: var(--red); }
-.sub { margin-top: 6px; font-size: 0.75rem; color: var(--txt-3); }
-.grid { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; }
-.grid h3 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--txt-3); margin-bottom: 10px; }
-.grid ul { list-style: none; display: flex; flex-direction: column; gap: 8px; font-size: 0.9rem; }
-.muted { color: var(--txt-3); font-size: 0.85rem; }
-.foot { margin-top: 26px; padding-top: 14px; border-top: 1px solid var(--glass-border); color: var(--txt-3); font-size: 0.75rem; }
-@media (max-width: 900px) { .kpis, .grid { grid-template-columns: 1fr 1fr; } }
+.alert-list { list-style: none; display: flex; flex-direction: column; gap: 16px; }
+.alert-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: .9rem; color: var(--txt-2); }
+.big-value { font-size: 1.9rem; font-weight: 800; letter-spacing: -.02em; }
 </style>

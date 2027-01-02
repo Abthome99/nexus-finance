@@ -2,7 +2,6 @@
 import { onMounted, ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { api, asList } from '../api/client'
-import NavBar from '../components/NavBar.vue'
 
 interface Account { id: string; name: string; type: string; balance?: string }
 interface Tx {
@@ -99,7 +98,6 @@ onMounted(() => {
 
 <template>
   <div class="tx-page">
-    <NavBar />
 
     <div class="totals-strip">
       Revenus : <b class="up">{{ fmt(String(totalRevenus)) }}</b> ·

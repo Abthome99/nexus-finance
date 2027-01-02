@@ -2,7 +2,6 @@
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { api, asList } from '../api/client'
-import NavBar from '../components/NavBar.vue'
 import { fmtEur } from '../utils/format'
 
 interface LoanOption { id: string; name: string }
@@ -90,7 +89,6 @@ onMounted(() => {
 
 <template>
   <div class="page">
-    <NavBar />
     <h1>Simulations</h1>
     <p class="sub">Scénarios calculés en bcmath à partir de vos données réelles — hypothèses toujours affichées, jamais inventées.</p>
 

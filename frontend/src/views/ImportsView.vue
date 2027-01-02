@@ -2,7 +2,6 @@
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { api, asList } from '../api/client'
-import NavBar from '../components/NavBar.vue'
 import { fmtEur } from '../utils/format'
 
 interface ImportItemRow {
@@ -145,7 +144,6 @@ onMounted(() => {
 
 <template>
   <div class="page">
-    <NavBar />
     <h1>Imports bancaires</h1>
     <p class="sub">CSV (virgule/points-virgules) ou PDF — extraction 100 % locale (pdftotext), classification auto des catégories avec override humain, file de validation, anti-doublons date+montant+libellé.</p>
 

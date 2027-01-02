@@ -1,82 +1,129 @@
-/* ============ NEXUS Finance — Glassmorphism Premium (référence : maquette design v1) ============ */
+/* ============ NEXUS Finance — Design system refonte v2 « Premium Glass » ============
+   Maquette validée par l'utilisateur le 2027-01-02 (/home/hermes/nexus-design/design-v2-refonte.html).
+   Les alias rétro-compat (--glass, --glass-border, --stroke…) sont conservés pour que les vues
+   non encore migrées gardent leur rendu pendant la migration par lots (règle 11). */
+
 :root, [data-theme="dark"] {
-  --bg-0: #070b16; --bg-1: #0b1224;
-  --glass: rgba(255, 255, 255, 0.05);
-  --glass-border: rgba(255, 255, 255, 0.10);
-  --stroke: rgba(148, 180, 255, 0.16);
+  --bg-0: #050814; --bg-1: #0b1224;
+  --panel: rgba(255, 255, 255, .045); --panel-strong: rgba(255, 255, 255, .07);
+  --border: rgba(148, 180, 255, .14); --border-strong: rgba(148, 180, 255, .28);
   --txt: #eaf0ff; --txt-2: #9fb0d0; --txt-3: #64748b;
   --cyan: #22d3ee; --violet: #8b5cf6;
-  --green: #34d399; --red: #fb7185; --amber: #fbbf24;
+  --green: #34d399; --red: #fb7185; --amber: #fbbf24; --blue: #60a5fa;
   --grad-main: linear-gradient(135deg, #22d3ee 0%, #8b5cf6 100%);
-  --radius: 18px;
-  --shadow: 0 18px 50px rgba(2, 6, 23, 0.55);
+  --radius: 16px; --radius-sm: 10px;
+  --shadow: 0 18px 50px rgba(2, 6, 23, .55);
+  --glow: 0 0 24px rgba(34, 211, 238, .14);
+  /* alias rétro-compat (vues non migrées) */
+  --glass: var(--panel); --glass-border: var(--border); --stroke: var(--border-strong);
 }
 
 [data-theme="light"] {
   --bg-0: #eef2fb; --bg-1: #ffffff;
-  --glass: rgba(255, 255, 255, 0.65);
-  --glass-border: rgba(15, 23, 42, 0.08);
-  --stroke: rgba(59, 130, 246, 0.18);
+  --panel: rgba(255, 255, 255, .75); --panel-strong: rgba(255, 255, 255, .92);
+  --border: rgba(30, 64, 175, .12); --border-strong: rgba(30, 64, 175, .24);
   --txt: #0f172a; --txt-2: #475569; --txt-3: #94a3b8;
-  --shadow: 0 18px 40px rgba(15, 23, 42, 0.12);
+  --cyan: #0891b2; --violet: #7c3aed;
+  --shadow: 0 14px 40px rgba(15, 23, 42, .10);
+  /* alias rétro-compat */
+  --glass: var(--panel); --glass-border: var(--border); --stroke: var(--border-strong);
 }
 
 * { margin: 0; padding: 0; box-sizing: border-box; }
 
 body {
-  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   background: var(--bg-0);
   color: var(--txt);
   min-height: 100vh;
+  font-variant-numeric: tabular-nums;
 }
 
+/* lueur d'ambiance — profondeur sans bruit */
 body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: -1;
+  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0;
   background:
-    radial-gradient(900px 500px at 85% -10%, rgba(139, 92, 246, 0.20), transparent 60%),
-    radial-gradient(800px 500px at -10% 30%, rgba(34, 211, 238, 0.14), transparent 60%),
-    var(--bg-0);
+    radial-gradient(900px 500px at 12% -8%, rgba(34, 211, 238, .10), transparent 60%),
+    radial-gradient(800px 480px at 88% 108%, rgba(139, 92, 246, .10), transparent 60%);
 }
 
+/* ============ Cartes / boutons / formulaires (classes globales — bibliothèque UI) ============ */
 .card {
-  background: var(--glass);
-  border: 1px solid var(--glass-border);
+  background: var(--panel);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 20px;
   box-shadow: var(--shadow);
   backdrop-filter: blur(14px);
+  padding: 20px;
+  transition: .18s;
 }
+.card:hover { border-color: var(--border-strong); transform: translateY(-1px); }
 
 .btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 10px 18px;
-  border-radius: 12px;
-  font-size: 0.9rem;
-  font-weight: 600;
-  cursor: pointer;
-  border: 1px solid transparent;
-  transition: 0.18s;
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 9px 16px; border-radius: var(--radius-sm);
+  border: 1px solid var(--border); background: var(--panel); color: var(--txt);
+  font-weight: 600; font-size: .85rem; cursor: pointer; transition: .16s;
+  backdrop-filter: blur(10px); font-family: inherit;
 }
-
-.btn-main { background: var(--grad-main); color: #fff; box-shadow: 0 8px 24px rgba(99, 102, 241, 0.4); }
-.btn-ghost { background: var(--glass); border-color: var(--glass-border); color: var(--txt-2); }
-.btn:hover { transform: translateY(-1px); }
+.btn:hover { border-color: var(--border-strong); background: var(--panel-strong); transform: translateY(-1px); }
+.btn-main, .btn-grad { background: var(--grad-main); border: none; color: #fff; box-shadow: var(--glow); }
+.btn-ghost { background: var(--panel); border-color: var(--border); color: var(--txt-2); }
+.btn-icon { width: 38px; height: 38px; padding: 0; display: grid; place-items: center; font-size: 17px; }
 
 .input {
-  width: 100%;
-  padding: 11px 14px;
-  border-radius: 12px;
-  background: var(--glass);
-  border: 1px solid var(--glass-border);
-  color: var(--txt);
-  font-size: 0.92rem;
-  outline: none;
+  width: 100%; padding: 10px 14px; border-radius: var(--radius-sm);
+  background: var(--panel); border: 1px solid var(--border); color: var(--txt);
+  font-size: .87rem; outline: none; font-family: inherit;
 }
-.input:focus { border-color: var(--stroke); }
+.input:focus { border-color: var(--border-strong); }
+.error-msg { color: var(--red); font-size: .85rem; margin-top: 8px; }
 
-.error-msg { color: var(--red); font-size: 0.85rem; margin-top: 8px; }
+/* ============ Badges / progression / tableaux (consommés par les vues migrées) ============ */
+.badge {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 3px 10px; border-radius: 999px; font-size: .74rem; font-weight: 700;
+}
+.badge-green  { background: rgba(52, 211, 153, .14); color: var(--green); border: 1px solid rgba(52, 211, 153, .30); }
+.badge-red    { background: rgba(251, 113, 133, .13); color: var(--red);   border: 1px solid rgba(251, 113, 133, .30); }
+.badge-amber  { background: rgba(251, 191, 36, .13); color: var(--amber); border: 1px solid rgba(251, 191, 36, .30); }
+.badge-blue   { background: rgba(96, 165, 250, .13); color: var(--blue);  border: 1px solid rgba(96, 165, 250, .30); }
+.badge-violet { background: rgba(139, 92, 246, .14); color: #a78bfa;      border: 1px solid rgba(139, 92, 246, .35); }
+[data-theme="light"] .badge-violet { color: var(--violet); }
+
+.progress { height: 7px; border-radius: 99px; background: rgba(148, 180, 255, .14); overflow: hidden; margin-top: 10px; }
+.progress > span { display: block; height: 100%; border-radius: 99px; background: var(--grad-main); }
+.progress.warn > span { background: linear-gradient(90deg, #fbbf24, #fb923c); }
+.progress.green > span { background: linear-gradient(90deg, #34d399, #22d3ee); }
+
+.data-table { width: 100%; border-collapse: collapse; font-size: .87rem; }
+.data-table th {
+  text-align: left; padding: 11px 14px; color: var(--txt-3);
+  font-size: .72rem; text-transform: uppercase; letter-spacing: .1em; font-weight: 700;
+  border-bottom: 1px solid var(--border);
+}
+.data-table td { padding: 12px 14px; border-bottom: 1px solid rgba(148, 180, 255, .07); color: var(--txt-2); vertical-align: middle; }
+.data-table tr:hover td { background: var(--panel); color: var(--txt); }
+.data-table .amount { font-weight: 700; text-align: right; }
+
+/* ============ Grilles utilitaires + états ============ */
+.grid { display: grid; gap: 16px; }
+.grid-2 { grid-template-columns: repeat(2, 1fr); }
+.grid-3 { grid-template-columns: repeat(3, 1fr); }
+.grid-4 { grid-template-columns: repeat(4, 1fr); }
+@media (max-width: 1200px) { .grid-4 { grid-template-columns: repeat(2, 1fr); } .grid-3 { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 760px)  { .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; } }
+
+.hint { color: var(--txt-3); font-size: .82rem; font-weight: 500; }
+.muted { color: var(--txt-3); font-size: .85rem; }
+.up { color: var(--green); } .down { color: var(--red); } .flat { color: var(--txt-3); }
+
+.section-title { font-size: 1.02rem; font-weight: 800; margin: 0 0 14px; display: flex; align-items: center; gap: 9px; }
+
+.empty { text-align: center; padding: 34px 20px; color: var(--txt-3); }
+.empty .ico { font-size: 30px; margin-bottom: 10px; opacity: .75; }
+.empty b { display: block; color: var(--txt-2); margin-bottom: 6px; }
+
+.page { max-width: 1280px; margin: 0 auto; }
+.mt-16 { margin-top: 16px; }
+.mt-24 { margin-top: 24px; }

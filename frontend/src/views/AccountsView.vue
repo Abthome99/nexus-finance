@@ -2,7 +2,6 @@
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { api, asList } from '../api/client'
-import NavBar from '../components/NavBar.vue'
 import { fmtEur } from '../utils/format'
 
 interface AccountRow {
@@ -71,7 +70,6 @@ onMounted(() => {
 
 <template>
   <div class="page">
-    <NavBar />
     <h1>Comptes financiers</h1>
     <p class="sub">Soldes calculés depuis les écritures comptables (journal_lines) — jamais de solde saisi deux fois.</p>
 

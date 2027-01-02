@@ -2,7 +2,6 @@
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { api } from '../api/client'
-import NavBar from '../components/NavBar.vue'
 import { fmtEur } from '../utils/format'
 
 interface MonthlyRow { month: string; income: string; expense: string; net: string }
@@ -83,7 +82,6 @@ onMounted(() => {
 
 <template>
   <div class="page">
-    <NavBar />
     <h1>Rapports & exports</h1>
     <p class="sub">Totaux réels du foyer — les virements internes sont exclus, les remboursements comptés en revenus. Export CSV / XLSX / PDF généré côté serveur.</p>
 

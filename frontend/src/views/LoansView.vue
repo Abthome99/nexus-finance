@@ -2,7 +2,6 @@
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { api, asList } from '../api/client'
-import NavBar from '../components/NavBar.vue'
 import { fmtEur, typeLabel } from '../utils/format'
 
 interface TotalCost {
@@ -111,7 +110,6 @@ onMounted(() => {
 
 <template>
   <div class="page">
-    <NavBar />
     <h1>Crédits & emprunts</h1>
     <p class="sub">Annuité constante (formule indépendante vérifiée en test) — capital/intérêts distingués, jamais de flottants.</p>
 

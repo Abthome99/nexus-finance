@@ -2,7 +2,6 @@
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { api, asList } from '../api/client'
-import NavBar from '../components/NavBar.vue'
 
 interface RuleRow {
   id: string
@@ -152,7 +151,6 @@ onMounted(() => {
 
 <template>
   <div class="page">
-    <NavBar />
     <h1>Automatisations & notifications</h1>
     <p class="sub">Déclencheurs évalués côté serveur avec cooldown anti-spam — notifications internes du foyer uniquement, jamais d'envoi externe.</p>
 

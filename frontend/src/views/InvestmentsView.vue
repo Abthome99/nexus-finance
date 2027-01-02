@@ -2,7 +2,6 @@
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { api, asList } from '../api/client'
-import NavBar from '../components/NavBar.vue'
 import { fmtEur } from '../utils/format'
 
 interface PositionRow {
@@ -110,7 +109,6 @@ onMounted(() => {
 
 <template>
   <div class="page">
-    <NavBar />
     <h1>Portefeuille d'investissements</h1>
     <p class="sub">Positions et plus-values calculées depuis vos saisies — aucune cotation inventée : sans valorisation, la plus-value reste « — ».</p>
 

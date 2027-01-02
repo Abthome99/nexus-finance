@@ -2,7 +2,6 @@
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { api } from '../api/client'
-import NavBar from '../components/NavBar.vue'
 import { useAuthStore } from '../stores/auth'
 
 interface MemberRow {
@@ -90,7 +89,6 @@ onMounted(() => {
 
 <template>
   <div class="page">
-    <NavBar />
     <h1>Foyer — membres & rôles</h1>
     <p class="sub">{{ data?.household.name ?? 'Foyer' }} — le owner est protégé, on ne modifie jamais son propre rôle, seul owner/admin gère les membres.</p>
 

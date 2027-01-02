@@ -2,7 +2,6 @@
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { api, asList } from '../api/client'
-import NavBar from '../components/NavBar.vue'
 import { fmtEur } from '../utils/format'
 
 interface Occurrence {
@@ -100,7 +99,6 @@ onMounted(() => {
 
 <template>
   <div class="page">
-    <NavBar />
     <h1>Abonnements & récurrences</h1>
     <p class="sub">Génération idempotente des échéances (contrainte UNIQUE par abonnement) — rejouer ne crée jamais de doublon.</p>
 

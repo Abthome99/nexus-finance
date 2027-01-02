@@ -13,4 +13,16 @@ export default defineConfig({
       },
     },
   },
+  build: {
+    // Code-splitting : ECharts (lourd, utilisé seulement par le Dashboard) isolé du bundle
+    // principal — garde le chargement initial léger sur toutes les autres vues.
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          echarts: ['echarts'],
+          vendor: ['vue', 'vue-router', 'pinia'],
+        },
+      },
+    },
+  },
 })

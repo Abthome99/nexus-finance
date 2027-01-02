@@ -112,8 +112,9 @@ Route::middleware('auth:sanctum')->group(function () {
     // Prévisions financières (Module 13)
     Route::get('/forecasts', [ForecastController::class, 'show']);
 
-    // Dashboard Cockpit (Module 19) — KPIs réels
+    // Dashboard Cockpit (Module 19) — KPIs réels + analytique complète (graphiques, alertes, prévisions).
     Route::get('/dashboard', [DashboardController::class, 'show']);
+    Route::get('/dashboard/analytics', [DashboardController::class, 'analytics']);
 
     // Rapports et statistiques (Module 15) — agrégats réels
     Route::get('/reports/summary', [ReportController::class, 'summary']);

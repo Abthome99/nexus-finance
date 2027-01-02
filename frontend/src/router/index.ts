@@ -1,6 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import LoginView from '../views/LoginView.vue'
-import DashboardView from '../views/DashboardView.vue'
 import TransactionsView from '../views/TransactionsView.vue'
 import BudgetsView from '../views/BudgetsView.vue'
 import SavingsView from '../views/SavingsView.vue'
@@ -23,7 +22,9 @@ const router = createRouter({
   history: createWebHistory(),
   routes: [
     { path: '/', name: 'login', component: LoginView },
-    { path: '/dashboard', name: 'dashboard', component: DashboardView, meta: { requiresAuth: true } },
+    // Dashboard : chargement paresseux — le chunk ECharts (lourd) n'est téléchargé
+    // que quand l'utilisateur ouvre effectivement le Dashboard (écran d'accueil allégé).
+    { path: '/dashboard', name: 'dashboard', component: () => import('../views/DashboardView.vue'), meta: { requiresAuth: true } },
     { path: '/transactions', name: 'transactions', component: TransactionsView, meta: { requiresAuth: true } },
     { path: '/budgets', name: 'budgets', component: BudgetsView, meta: { requiresAuth: true } },
     { path: '/savings', name: 'savings', component: SavingsView, meta: { requiresAuth: true } },

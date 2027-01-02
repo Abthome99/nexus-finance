@@ -1,9 +1,11 @@
 <script setup lang="ts">
 /**
  * AppShell — coquille globale de la refonte v2 « Premium Glass » (maquette validée 2027-01-02).
- * Remplace le NavBar par vue : sidebar groupée (6 groupes, 18 routes conservées — règle 11),
- * puce foyer, thème dark/light PERSISTÉ (bug de non-réapplication au chargement corrigé),
- * déconnexion. Les vues fournissent leur contenu via le slot (router-view dans App.vue).
+ * Sidebar groupée (18 routes conservées — règle 11), puce foyer, thème dark/light PERSISTÉ
+ * (bug de non-réapplication au chargement corrigé), déconnexion.
+ * Ajustements demandés par l'utilisateur : « Mes projets » en fin du groupe Courant ;
+ * thème + déconnexion remontés EN HAUT À GAUCHE avec libellés explicites.
+ * Les vues fournissent leur contenu via le slot (router-view dans App.vue).
  */
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
@@ -11,9 +13,9 @@ import { useAuthStore } from '../stores/auth'
 import type { LucideIcon } from 'lucide-vue-next'
 import {
   LayoutDashboard, BarChart3, TrendingUp, Calculator,
-  ArrowLeftRight, Wallet, Tags, Target,
+  ArrowLeftRight, Wallet, Tags, Target, FolderKanban,
   PiggyBank, CreditCard, Repeat, Building2, LineChart,
-  Upload, Zap, Bot, Users, FolderKanban,
+  Upload, Zap, Bot, Users, Sun, Moon, LogOut,
 } from 'lucide-vue-next'
 
 interface NavItem { name: string; label: string; icon: LucideIcon }
@@ -36,6 +38,7 @@ const groups: NavGroup[] = [
       { name: 'accounts', label: 'Comptes', icon: Wallet },
       { name: 'categories', label: 'Catégories', icon: Tags },
       { name: 'budgets', label: 'Budgets', icon: Target },
+      { name: 'projects', label: 'Mes projets', icon: FolderKanban },
     ],
   },
   {
@@ -60,12 +63,6 @@ const groups: NavGroup[] = [
     label: 'Foyer',
     items: [
       { name: 'family', label: 'Famille', icon: Users },
-    ],
-  },
-  {
-    label: 'Projets',
-    items: [
-      { name: 'projects', label: 'Mes projets', icon: FolderKanban },
     ],
   },
 ]
@@ -100,6 +97,22 @@ async function logout(): Promise<void> {
         <span class="side-thin side-text">Finance</span>
       </div>
 
+      <!-- Actions globales : EN HAUT À GAUCHE (demande utilisateur) -->
+      <div class="top-actions">
+        <button
+          class="btn btn-ghost top-btn"
+          :title="theme === 'dark' ? 'Passer en clair' : 'Passer en sombre'"
+          @click="toggleTheme"
+        >
+          <component :is="theme === 'dark' ? Sun : Moon" class="ico" />
+          <span class="side-text">{{ theme === 'dark' ? 'Passer en clair' : 'Passer en sombre' }}</span>
+        </button>
+        <button class="btn btn-ghost top-btn" title="Se déconnecter" @click="logout">
+          <LogOut class="ico" />
+          <span class="side-text">Se déconnecter</span>
+        </button>
+      </div>
+
       <nav v-for="g in groups" :key="g.label" class="nav-group">
         <div class="nav-label side-text">{{ g.label }}</div>
         <RouterLink
@@ -118,16 +131,6 @@ async function logout(): Promise<void> {
         <div v-if="auth.currentHousehold" class="foyer-chip" :title="auth.currentHousehold.name">
           <span class="dot"></span>
           <span class="side-text">{{ auth.currentHousehold.name }}</span>
-        </div>
-        <div class="foot-actions">
-          <button
-            class="btn btn-ghost btn-icon"
-            :title="theme === 'dark' ? 'Passer en clair' : 'Passer en sombre'"
-            @click="toggleTheme"
-          >{{ theme === 'dark' ? '🌙' : '☀️' }}</button>
-          <button class="btn btn-ghost foot-logout" title="Se déconnecter" @click="logout">
-            <span class="side-text">Se déconnecter</span>
-          </button>
         </div>
       </div>
     </aside>
@@ -149,10 +152,18 @@ async function logout(): Promise<void> {
 }
 [data-theme="light"] .sidebar { background: linear-gradient(180deg, #fff 0%, #f4f7fe 100%); }
 
-.brand { display: flex; align-items: center; gap: 9px; padding: 4px 10px 16px; font-weight: 800; letter-spacing: .2px; white-space: nowrap; }
+.brand { display: flex; align-items: center; gap: 9px; padding: 4px 10px 14px; font-weight: 800; letter-spacing: .2px; white-space: nowrap; }
 .brand .mark { width: 34px; height: 34px; border-radius: 11px; background: var(--grad-main); display: grid; place-items: center; color: #fff; box-shadow: var(--glow); font-size: 15px; flex-shrink: 0; }
 .brand b { background: var(--grad-main); -webkit-background-clip: text; background-clip: text; color: transparent; font-size: 17px; }
 .side-thin { color: var(--txt-2); font-weight: 600; font-size: .95rem; }
+
+/* Thème + déconnexion en haut à gauche */
+.top-actions { display: flex; flex-direction: column; gap: 6px; padding: 0 2px 12px; }
+.top-btn {
+  width: 100%; justify-content: flex-start; gap: 9px;
+  padding: 9px 12px; font-size: .85rem; white-space: nowrap; overflow: hidden;
+}
+.top-btn .ico { width: 17px; height: 17px; flex-shrink: 0; }
 
 .nav-group { margin-top: 12px; }
 .nav-label { font-size: .66rem; text-transform: uppercase; letter-spacing: .14em; color: var(--txt-3); padding: 0 12px 6px; font-weight: 700; white-space: nowrap; }
@@ -170,11 +181,9 @@ async function logout(): Promise<void> {
   border-radius: 3px; background: var(--grad-main);
 }
 
-.sidebar-foot { margin-top: auto; padding: 12px 6px 4px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 10px; }
+.sidebar-foot { margin-top: auto; padding: 12px 6px 4px; border-top: 1px solid var(--border); }
 .foyer-chip { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: var(--radius-sm); background: var(--panel); border: 1px solid var(--border); font-size: .82rem; color: var(--txt-2); overflow: hidden; }
 .foyer-chip .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px rgba(52, 211, 153, .7); flex-shrink: 0; }
-.foot-actions { display: flex; gap: 8px; align-items: center; }
-.foot-logout { flex: 1; justify-content: center; overflow: hidden; }
 
 .main { flex: 1; min-width: 0; padding: 26px 34px 60px; }
 
@@ -183,8 +192,8 @@ async function logout(): Promise<void> {
   .sidebar { width: 74px; padding: 16px 8px; }
   .side-text, .nav-label { display: none; }
   .brand { justify-content: center; padding-bottom: 10px; }
+  .top-btn { justify-content: center; padding: 9px 0; }
   .nav-item { justify-content: center; padding: 10px 0; }
   .foyer-chip { justify-content: center; }
-  .foot-logout { display: none; }
 }
 </style>

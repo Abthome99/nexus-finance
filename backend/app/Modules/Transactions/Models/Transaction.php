@@ -10,7 +10,7 @@ use Illuminate\Support\Str;
 
 #[Fillable([
     'household_id', 'account_id', 'account_id_to', 'type', 'amount',
-    'entry_date', 'description', 'category', 'source', 'journal_line_id', 'project_id', 'payment_stage',
+    'entry_date', 'description', 'category', 'payment_method', 'status', 'source', 'journal_line_id', 'project_id', 'payment_stage',
     'notes',
 ])]
 class Transaction extends Model

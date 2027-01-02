@@ -95,6 +95,9 @@ class TransactionService
                 'entry_date'      => $data['entry_date'],
                 'description'     => $data['description'] ?? null,
                 'category'        => $data['category'] ?? null,
+                'payment_method'  => $data['payment_method'] ?? null,
+                'status'          => $data['status'] ?? 'validee',
+                'notes'           => $data['notes'] ?? null,
                 'source'          => $data['source'] ?? 'manual',
                 'project_id'      => $projectId,
                 'payment_stage'   => $data['payment_stage'] ?? null, // acompte|solde (§4A volet 7) — validé en amont
@@ -149,7 +152,7 @@ class TransactionService
 
     /**
      * Modification complète d'une transaction : montant, date, libellé, catégorie, compte,
-     * type, notes… L'écriture comptable précédente est PURGÉE puis remplacée par une nouvelle
+     * type, notes... L'écriture comptable précédente est PURGÉE puis remplacée par une nouvelle
      * écriture équilibrée — jamais de double comptabilisation (règle 6) ; soldes, revenus/
      * dépenses et statistiques se recalculent donc partout immédiatement.
      *
@@ -224,6 +227,8 @@ class TransactionService
                 'description'     => $data['description'] ?? null,
                 'category'        => $data['category'] ?? null,
                 'notes'           => $data['notes'] ?? null,
+                'payment_method'  => $data['payment_method'] ?? $transaction->payment_method,
+                'status'          => $data['status'] ?? $transaction->status,
                 'project_id'      => $projectId,
                 'payment_stage'   => $data['payment_stage'] ?? null,
                 'journal_line_id' => $mainLine?->id,
